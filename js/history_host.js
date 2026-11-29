@@ -7,7 +7,7 @@ import {
   LATEST_VERSION_ID,
   getVersionById,
   getVersionsByMajor
-} from "./versions.js?v=26";
+} from "./versions.js?v=27";
 
 const urlParams = new URLSearchParams(window.location.search);
 const splitParam = urlParams.get("split");
@@ -89,7 +89,7 @@ function buildTwoTierPicker(majorContainer, minorContainer, selectedVer, onSelec
       const list = getVersionsByMajor(era.major);
       // Clicking a new major era selects its first milestone build (x.0), or latest if already inside?
       // Selecting x.0 makes exploring chronologically super natural; latest is 1 click away in sub-row!
-      const pick = era.major === "v7" ? list[list.length - 1] : list[0];
+      const pick = era.major === "v8" ? list[list.length - 1] : list[0];
       onSelectId(pick.id);
     });
     majorContainer.appendChild(b);

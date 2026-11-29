@@ -44,6 +44,12 @@ export const MAJOR_ERAS = [
     label: "v7",
     eraTitle: "Volume Biológico 3D, Boca & Onda Harmônica",
     dateSpan: "27 Nov 2026"
+  },
+  {
+    major: "v8",
+    label: "v8",
+    eraTitle: "Pipeline Híbrido, Hibernação & Volumetria 0.5×",
+    dateSpan: "28 Nov 2026"
   }
 ];
 
@@ -408,8 +414,8 @@ export const GAME_VERSIONS = [
     shortLabel: "v7.1",
     date: "27 Nov 2026",
     time: "18:00",
-    title: "Harmonia Total: Volume 3D + Onda Fluida (Atual)",
-    tags: ["Marco", "Onda 13 Cols", "Atual"],
+    title: "Harmonia Total: Volume 3D + Onda Fluida",
+    tags: ["Marco", "Onda 13 Cols", "Bio-Fourier"],
     summary:
       "Harmonia completa entre anatomia 3D e fluidez mobuliforme: filtro passa-baixa espacial + hidrodinâmica de 13 colunas eliminando o zig-zag a 60 FPS, mais preset salvo do céu Espelho Estrelado (v1) no painel de Atmosfera.",
     changes: [
@@ -418,6 +424,25 @@ export const GAME_VERSIONS = [
       "Céu 'Espelho Estrelado (v1)' salvo como opção permanente em Atmosfera MilkDrop → Céu Procedural"
     ],
     path: "versions/v7/v7.1/index.html"
+  },
+
+  // ===================== v8 — 28 Nov 2026 (23:15) =====================
+  {
+    id: "v8.0",
+    major: "v8",
+    shortLabel: "v8.0",
+    date: "28 Nov 2026",
+    time: "23:15",
+    title: "Motor Otimizado: Sky Dome Vivo, Hibernação & 0.5× (Atual)",
+    tags: ["Marco", "Performance", "Atual"],
+    summary:
+      "Reconstrução do pipeline gráfico mantendo 100% da beleza visual para qualquer hardware: Sky Dome vivo estilo MilkDrop (reflexo em 1 leitura), shaders separados Superfície/Submerso com hibernação (6 s), early-out de splashes/PDE, volumetria 0.5× alternável (tecla R) e Distribuidor Inteligente de Hardware.",
+    changes: [
+      "Sky Dome híbrido vivo (1024×512) elimina 5× recálculo do céu na água, peixe e splashes",
+      "Shaders separados Superfície vs. Submerso + hibernação de 6 s de PDE/óleo/domínio inativo",
+      "Nuvens e god-rays em meia resolução (0.5× vs 1.0× na tecla R) + servidor HTTP/1.1 keep-alive"
+    ],
+    path: "versions/v8/v8.0/index.html"
   }
 ];
 

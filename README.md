@@ -87,6 +87,7 @@ Depois abra no navegador:
 | **`v5`** | 26 Nov 2026 | `v5.0` → `v5.1` | **Bioluminescência Pandora & Refração**: brilho HDR suave, refração Fresnel e reflexos neon coloridos na areia e no ventre do peixe | [`versions/v5/`](versions/v5/) |
 | **`v6`** | 27 Nov 2026 | `v6.0` → `v6.1` | **Bio-Fourier 3D (SegNext) & Manobras na GPU**: Arraia-Manta e Água-Viva extraídas de vídeos reais da natureza + escalonador inteligente de manobras 3D | [`versions/v6/`](versions/v6/) |
 | **`v7`** | 27 Nov 2026 | `v7.0` → `v7.1` | **Volume Biológico 3D, Boca & Onda Harmônica**: casco dorsal/ventral com 5 brânquias, boca filtradora esporádica, correção do zig-zag (malha de 13 colunas) e preset `Espelho Estrelado (v1)` | [`versions/v7/`](versions/v7/) |
+| **`v8`** | 28 Nov 2026 | `v8.0` | **Motor Otimizado (Sky Dome Vivo, Hibernação & `0.5×`)**: `59,9–60,0 FPS` cravados em `1.15×` na GPU integrada com Sky Dome 1-tap, shaders separados Superfície/Submerso, hibernação 6 s e alternância `0.5×` ↔ `1.0×` (`R`) | [`versions/v8/`](versions/v8/) |
 
 ---
 

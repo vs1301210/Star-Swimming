@@ -128,6 +128,23 @@ Pasta: [`versions/v7/`](../versions/v7/)
 - **Mudança:** Casco 3D completo (dorso azul-índigo + ventre prateado com 5 fendas branquiais na skin dupla `512×512`, chifres cefálicos curvados e cavidade bucal 3D com abertura esporádica).
 - **Bug histórico preservado:** Nesta primeira versão volumétrica, harmônicos espaciais altos somados a uma malha de poucas colunas (4 colunas) entraram em conflito com o movimento de onda, fazendo as asas dobrarem em **"zig-zag"**.
 
-### `v7.1` — Harmonia Total: Volume 3D + Onda Fluida de 13 Colunas *(Atual)* *(27/11/2026 · 18:00)*
+### `v7.1` — Harmonia Total: Volume 3D + Onda Fluida de 13 Colunas *(27/11/2026 · 18:00)*
 - **Correção:** Aplicação de filtro passa-baixa espacial (`|ks| <= 1`), reconstrução da malha da manta para **13 colunas suaves com perfil hidrodinâmico** e alinhamento simétrico exato (`0,500`) entre dorso e ventre.
-- **Bônus da versão atual:** Adição permanente do preset de céu **`Espelho Estrelado (v1)`** dentro do painel **Atmosfera MilkDrop → Céu Procedural**, e lançamento da **Apresentação Interativa de Versões + Split-Screen Real (`v1.0` até `v7.1`)**!
+- **Bônus da versão:** Adição permanente do preset de céu **`Espelho Estrelado (v1)`** dentro do painel **Atmosfera MilkDrop → Céu Procedural**, e lançamento da **Apresentação Interativa de Versões + Split-Screen Real (`v1.0` até `v7.1`)**!
+
+---
+
+## Era `v8` — Pipeline Híbrido, Hibernação de Domínio & Volumetria `0.5×` *(28 de Novembro de 2026)*
+Pasta: [`versions/v8/`](../versions/v8/)
+
+### `v8.0` — Motor Otimizado: Sky Dome Vivo, Hibernação & `0.5×` *(Atual)* *(28/11/2026 · 23:15)*
+- **Diagnóstico que motivou a `v8.0`:** Medições no Gerenciador de Tarefas e `?bench=1` na `v7.1` mostraram que o uber-shader `WORLD_FRAG` (590 linhas) saturava a Intel Iris Xe em `98%` na superfície (`32,7 fps`, travadas de `159,2 ms`, resolução derrubada para `0,74×`).
+- **Otimizações aplicadas mantendo 100% da beleza visual para todos:**
+  - **Sky Dome Vivo Híbrido (`1024×512`)**: o céu continua 100% vivo (técnica MilkDrop), mas renderizado em um mapa-espelho compartilhado — reflexos na água, peixe, horizonte e splashes agora custam **1 leitura de textura** em vez de recalcular galáxias/auroras 5× por pixel.
+  - **Shaders Separados (Superfície vs. Submerso) + Hibernação de 6 s**: domínio inativo e simulação PDE/óleo hibernam automaticamente quando fora de uso (sem travar ao "quicar" entre água e ar).
+  - **Early-Out Real de Splashes Fourier 3D**: `0` custo de raymarch de splash quando não há splash ativo.
+  - **Volumetria em Meia Resolução (`0.5×` ↔ `1.0×` na tecla `R`)**: nuvens e god-rays suaves com upscale bilinear, alternáveis ao vivo para comparação visual.
+  - **Distribuidor Inteligente de Hardware + `server.py` HTTP/1.1 keep-alive**.
+- **Resultado real medido no mesmo notebook (Intel Iris Xe integrada):**
+  - **Superfície:** saltou de `32,7 fps` (`0.74×`) → **`59,9 fps` cravados em `1.15×` (`1168×821`, 2,42× mais pixels!)**, `p99` caiu de `129,9 ms` → **`23,6 ms`**, CPU `0,92 ms`.
+  - **Submerso:** saltou de `54,2 fps` → **`60,0 fps` cravados em `1.15×`**, `p99 = 21,8 ms`, CPU `0,65 ms`, compilação total de shaders em **`81,5 ms`**!
