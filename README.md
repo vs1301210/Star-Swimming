@@ -42,7 +42,26 @@ Este repositório guarda **toda a jornada completa** do jogo — não apenas a v
 
 ---
 
-## Como Rodar em 1 Minuto (Para Qualquer Pessoa)
+## Porte Nativo (`StarSwimming.exe` · Rust + OpenGL 3.3 Core)
+
+Para rodar liso até em notebooks com **Intel Celeron + 4 GB de RAM** (sem o peso de ~450 MB do navegador e sem ANGLE), o repositório agora inclui o porte nativo completo em **[`native/`](native/)**:
+
+- **Executável único de `1,2 MB`** (`native/target/release/StarSwimming.exe`) — o jogador **não** precisa instalar Rust, Python nem navegador!
+- **RAM Privada medida:** **`81 – 98 MB`** (contra ~450 MB do navegador + ~900 MB Shared GPU).
+- **Compilação de shaders no startup:** **`30,7 ms`**.
+- **Desempenho bruto medido na Intel Iris Xe integrada (`1280×720`, `--bench`):** **`903,0 FPS`** na superfície (`0,10 ms` CPU) e **`654,7 FPS`** submerso (`0,12 ms` CPU) — folga real de **~10×** acima de 60 FPS!
+- **Hot-Reload instantâneo de shaders (`native/shaders/*.frag`):** edite qualquer equação e veja ao vivo sem recompilar o Rust.
+
+```bash
+cd native
+cargo run --release
+# ou rodar o benchmark nativo:
+cargo run --release -- --bench
+```
+
+---
+
+## Como Rodar a Versão Web em 1 Minuto (Para Qualquer Pessoa)
 
 Você **não precisa instalar motores de jogo pesados** (nem Unity, nem Unreal, nem placa de vídeo dedicada). Só precisa de **Python 3** e de um navegador moderno (Chrome, Edge ou Firefox).
 

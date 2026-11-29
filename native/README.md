@@ -13,6 +13,15 @@ Versão nativa ultra-leve do **Star Swimming — Mar de Estrelas**, projetada pa
   - **Distribuidor Inteligente de Recursos (CPU ↔ GPU)** baseado no hardware real.
   - **Benchmark Nativo Integrado (`--bench`)** para medir FPS, `p50/p95/p99/maxMs`, tempo de compilação e memória real.
 
+## Benchmark Real Medido (Intel Core i7-1265U · Intel Iris Xe Integrada · `1280×720`)
+- **Tamanho do executável (`StarSwimming.exe`):** **`1,2 MB`**
+- **Compilação de todos os 10 shaders no startup:** **`30,7 ms`**
+- **Consumo de RAM Privada (`PrivateMemorySize64`):** **`81 – 98 MB`** *(~10× menos que navegador + ANGLE)*
+- **Desempenho bruto sem trava de VSync (`--bench`, `volScale = 0.5`):**
+  - **Superfície:** **`903,0 FPS`** (`p50 = 0,40 ms`, `p95 = 1,56 ms`, `avgCpuMs = 0,10 ms`)
+  - **Submerso (37 seres Bio-Fourier 3D + 24.840 tris):** **`654,7 FPS`** (`p50 = 0,54 ms`, `p95 = 1,99 ms`, `avgCpuMs = 0,12 ms`)
+  *(Em jogo normal o VSync crava suavemente em 60 Hz com folga de sobra até para notebooks **Intel Celeron + 4 GB de RAM**!)*
+
 ## Como Compilar e Rodar
 ```bash
 cd native

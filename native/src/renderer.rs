@@ -1,0 +1,684 @@
+use crate::assets::{
+    load_json, load_smooth_png_texture, pack_bio_series, pack_splash_fourier,
+    BioRigJson, FishRigJson, FourierSplashesJson,
+};
+use crate::fish::FlyingFishController;
+use crate::math::{mat4_look_at, mat4_mul, mat4_perspective, CamBasis};
+use crate::rigs::{as_u8_slice, build_abyssal_wildlife, build_kelp_forest, AbyssalWildlife, ArticulatedFishRig, InstancedBatch};
+use glow::HasContext;
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Instant, SystemTime};
+
+const SIM_RES: i32 = 256;
+const WAVE_WORLD_SIZE: f32 = 96.0;
+const HIBERNATE_DELAY_SEC: f32 = 6.0;
+
+#[derive(Clone)]
+pub struct HardwareProfile {
+    pub name: &'static str,
+    pub renderer_str: String,
+    pub sky_w: i32,
+    pub sky_h: i32,
+    pub sky_hz_surface: f32,
+    pub sky_hz_under: f32,
+}
+
+impl HardwareProfile {
+    pub unsafe fn detect(gl: &glow::Context) -> Self {
+        let renderer_str = gl.get_parameter_string(glow::RENDERER);
+        let low = renderer_str.to_lowercase();
+        if low.contains("rtx") || low.contains("gtx") || low.contains("radeon rx") {
+            Self {
+                name: "High-GPU",
+                renderer_str,
+                sky_w: 1024,
+                sky_h: 512,
+                sky_hz_surface: 60.0,
+                sky_hz_under: 15.0,
+            }
+        } else if low.contains("uhd graphics 60") || low.contains("hd graphics") || low.contains("celeron") || low.contains("llvmpipe") {
+            Self {
+                name: "Eco-Smart (iGPU)",
+                renderer_str,
+                sky_w: 512,
+                sky_h: 256,
+                sky_hz_surface: 20.0,
+                sky_hz_under: 6.0,
+            }
+        } else {
+            Self {
+                name: "Balanced (iGPU)",
+                renderer_str,
+                sky_w: 1024,
+                sky_h: 512,
+                sky_hz_surface: 30.0,
+                sky_hz_under: 8.0,
+            }
+        }
+    }
+}
+
+struct RenderTarget {
+    fbo: glow::Framebuffer,
+    tex: glow::Texture,
+    w: i32,
+    h: i32,
+}
+
+unsafe fn create_rt(gl: &glow::Context, w: i32, h: i32, rgba16f: bool, repeat_x: bool, clear: [f32; 4]) -> Result<RenderTarget, String> {
+    let tex = gl.create_texture().map_err(|e| e.to_string())?;
+    gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+    let (internal, ty) = if rgba16f {
+        (glow::RGBA16F as i32, glow::HALF_FLOAT)
+    } else {
+        (glow::RGBA8 as i32, glow::UNSIGNED_BYTE)
+    };
+    gl.tex_image_2d(glow::TEXTURE_2D, 0, internal, w, h, 0, glow::RGBA, ty, None);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, (if repeat_x { glow::REPEAT } else { glow::CLAMP_TO_EDGE }) as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
+
+    let fbo = gl.create_framebuffer().map_err(|e| e.to_string())?;
+    gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+    gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(tex), 0);
+    gl.clear_color(clear[0], clear[1], clear[2], clear[3]);
+    gl.clear(glow::COLOR_BUFFER_BIT);
+    gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+
+    Ok(RenderTarget { fbo, tex, w, h })
+}
+
+unsafe fn destroy_rt(gl: &glow::Context, rt: RenderTarget) {
+    gl.delete_framebuffer(rt.fbo);
+    gl.delete_texture(rt.tex);
+}
+
+unsafe fn compile_program_files(gl: &glow::Context, vpath: &Path, fpath: &Path) -> Result<glow::Program, String> {
+    let vsrc = fs::read_to_string(vpath).map_err(|e| format!("read {}: {e}", vpath.display()))?;
+    let fsrc = fs::read_to_string(fpath).map_err(|e| format!("read {}: {e}", fpath.display()))?;
+
+    let vs = gl.create_shader(glow::VERTEX_SHADER).map_err(|e| e.to_string())?;
+    gl.shader_source(vs, &vsrc);
+    gl.compile_shader(vs);
+    if !gl.get_shader_compile_status(vs) {
+        let log = gl.get_shader_info_log(vs);
+        gl.delete_shader(vs);
+        return Err(format!("VERT {}: {log}", vpath.display()));
+    }
+
+    let fs_sh = gl.create_shader(glow::FRAGMENT_SHADER).map_err(|e| e.to_string())?;
+    gl.shader_source(fs_sh, &fsrc);
+    gl.compile_shader(fs_sh);
+    if !gl.get_shader_compile_status(fs_sh) {
+        let log = gl.get_shader_info_log(fs_sh);
+        gl.delete_shader(vs);
+        gl.delete_shader(fs_sh);
+        return Err(format!("FRAG {}: {log}", fpath.display()));
+    }
+
+    let prog = gl.create_program().map_err(|e| e.to_string())?;
+    gl.attach_shader(prog, vs);
+    gl.attach_shader(prog, fs_sh);
+    gl.link_program(prog);
+    gl.delete_shader(vs);
+    gl.delete_shader(fs_sh);
+    if !gl.get_program_link_status(prog) {
+        let log = gl.get_program_info_log(prog);
+        gl.delete_program(prog);
+        return Err(format!("LINK {}+{}: {log}", vpath.display(), fpath.display()));
+    }
+    Ok(prog)
+}
+
+pub struct Settings {
+    pub water_strength: f32,
+    pub cloud_strength: f32,
+    pub oil_strength: f32,
+    pub theme_mode: i32,
+    pub vol_scale: f32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            water_strength: 0.65,
+            cloud_strength: 0.75,
+            oil_strength: 0.80,
+            theme_mode: 0,
+            vol_scale: 0.5,
+        }
+    }
+}
+
+pub struct Renderer {
+    pub hw: HardwareProfile,
+    pub startup_compile_ms: f32,
+    shaders_dir: PathBuf,
+    shader_mtimes: HashMap<PathBuf, SystemTime>,
+    last_hot_check: Instant,
+
+    prog_wave: glow::Program,
+    prog_oil: glow::Program,
+    prog_sky: glow::Program,
+    prog_vol: glow::Program,
+    prog_surf: glow::Program,
+    prog_under: glow::Program,
+    prog_fish: glow::Program,
+    prog_kelp: glow::Program,
+    prog_life: glow::Program,
+    prog_part: glow::Program,
+
+    empty_vao: glow::VertexArray,
+    particle_vao: glow::VertexArray,
+    particle_vbo: glow::Buffer,
+
+    wave_a: RenderTarget,
+    wave_b: RenderTarget,
+    oil_a: RenderTarget,
+    oil_b: RenderTarget,
+    sky_rt: RenderTarget,
+    vol_rt: RenderTarget,
+
+    fish_skin: glow::Texture,
+    garden_skin: glow::Texture,
+    manta_skin: glow::Texture,
+    jelly_skin: glow::Texture,
+
+    pub fish_rig: ArticulatedFishRig,
+    kelp: InstancedBatch,
+    wildlife: AbyssalWildlife,
+
+    plunge_f: Vec<f32>,
+    crown_f: Vec<f32>,
+    breach_f: Vec<f32>,
+    fourier_dc: [f32; 3],
+
+    manta_wing: Vec<f32>,
+    manta_spine: Vec<f32>,
+    manta_depth: Vec<f32>,
+    jelly_pulse: Vec<f32>,
+    jelly_heave: Vec<f32>,
+    jelly_drag: Vec<f32>,
+    bio_hz: [f32; 2],
+
+    width: i32,
+    height: i32,
+    prev_fish_x: f32,
+    prev_fish_z: f32,
+
+    time_in_under: f32,
+    pde_active_timer: f32,
+    last_sky_update: f32,
+    pub force_sky_refresh: bool,
+    pub sky_updates: u32,
+    pub pde_hibernated_frames: u32,
+}
+
+impl Renderer {
+    pub unsafe fn new(gl: &glow::Context, assets_dir: &Path, shaders_dir: &Path, width: i32, height: i32) -> Result<Self, String> {
+        gl.enable(glow::PROGRAM_POINT_SIZE);
+        let hw = HardwareProfile::detect(gl);
+
+        let rig_json: FishRigJson = load_json(&assets_dir.join("fish_rig.json"))?;
+        let fourier_json: FourierSplashesJson = load_json(&assets_dir.join("fourier_splashes.json"))?;
+        let manta_json: BioRigJson = load_json(&assets_dir.join("bio_rigs").join("active_manta_ray.json"))?;
+        let jelly_json: BioRigJson = load_json(&assets_dir.join("bio_rigs").join("active_jellyfish.json"))?;
+
+        let fish_skin = load_smooth_png_texture(gl, &assets_dir.join("fish_skin.png"))?;
+        let garden_skin = load_smooth_png_texture(gl, &assets_dir.join("garden_skin.png"))?;
+        let manta_skin = load_smooth_png_texture(gl, &assets_dir.join("skins").join("manta_bio_skin.png"))?;
+        let jelly_skin = load_smooth_png_texture(gl, &assets_dir.join("skins").join("moon_jelly_bio_skin.png"))?;
+
+        let t0 = Instant::now();
+        let prog_wave  = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("wave_sim.frag"))?;
+        let prog_oil   = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("oil_warp.frag"))?;
+        let prog_sky   = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("sky_dome.frag"))?;
+        let prog_vol   = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("volumetric_half.frag"))?;
+        let prog_surf  = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_surface.frag"))?;
+        let prog_under = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_underwater.frag"))?;
+        let prog_fish  = compile_program_files(gl, &shaders_dir.join("skin_fish.vert"),  &shaders_dir.join("skin_fish.frag"))?;
+        let prog_kelp  = compile_program_files(gl, &shaders_dir.join("kelp.vert"),       &shaders_dir.join("kelp.frag"))?;
+        let prog_life  = compile_program_files(gl, &shaders_dir.join("life.vert"),       &shaders_dir.join("life.frag"))?;
+        let prog_part  = compile_program_files(gl, &shaders_dir.join("particle.vert"),   &shaders_dir.join("particle.frag"))?;
+        let startup_compile_ms = t0.elapsed().as_secs_f32() * 1000.0;
+
+        let mut shader_mtimes = HashMap::new();
+        if let Ok(rd) = fs::read_dir(shaders_dir) {
+            for ent in rd.flatten() {
+                if let Ok(md) = ent.metadata() {
+                    if let Ok(mt) = md.modified() {
+                        shader_mtimes.insert(ent.path(), mt);
+                    }
+                }
+            }
+        }
+
+        let empty_vao = gl.create_vertex_array().map_err(|e| e.to_string())?;
+        let particle_vao = gl.create_vertex_array().map_err(|e| e.to_string())?;
+        let particle_vbo = gl.create_buffer().map_err(|e| e.to_string())?;
+        gl.bind_vertex_array(Some(particle_vao));
+        gl.bind_buffer(glow::ARRAY_BUFFER, Some(particle_vbo));
+        gl.buffer_data_size(glow::ARRAY_BUFFER, (480 * 8 * 4) as i32, glow::DYNAMIC_DRAW);
+        gl.enable_vertex_attrib_array(0);
+        gl.vertex_attrib_pointer_f32(0, 3, glow::FLOAT, false, 32, 0);
+        gl.enable_vertex_attrib_array(1);
+        gl.vertex_attrib_pointer_f32(1, 1, glow::FLOAT, false, 32, 12);
+        gl.enable_vertex_attrib_array(2);
+        gl.vertex_attrib_pointer_f32(2, 1, glow::FLOAT, false, 32, 16);
+        gl.enable_vertex_attrib_array(3);
+        gl.vertex_attrib_pointer_f32(3, 3, glow::FLOAT, false, 32, 20);
+        gl.bind_vertex_array(None);
+
+        let wave_a = create_rt(gl, SIM_RES, SIM_RES, true, false, [0.5, 0.5, 0.0, 1.0])?;
+        let wave_b = create_rt(gl, SIM_RES, SIM_RES, true, false, [0.5, 0.5, 0.0, 1.0])?;
+        let oil_a  = create_rt(gl, SIM_RES, SIM_RES, false, false, [0.0, 0.0, 0.0, 1.0])?;
+        let oil_b  = create_rt(gl, SIM_RES, SIM_RES, false, false, [0.0, 0.0, 0.0, 1.0])?;
+        let sky_rt = create_rt(gl, hw.sky_w, hw.sky_h, true, true, [0.0, 0.0, 0.0, 1.0])?;
+        let vol_rt = create_rt(gl, (width / 2).max(160), (height / 2).max(100), true, false, [0.0, 0.0, 0.0, 1.0])?;
+
+        let fish_rig = ArticulatedFishRig::new(gl, &rig_json)?;
+        let kelp = build_kelp_forest(gl)?;
+        let wildlife = build_abyssal_wildlife(gl, &manta_json, &jelly_json)?;
+
+        let plunge_f = pack_splash_fourier(&fourier_json.twin_plunge);
+        let crown_f  = pack_splash_fourier(&fourier_json.crown_splash);
+        let breach_f = pack_splash_fourier(&fourier_json.curved_breach);
+        let fourier_dc = [
+            fourier_json.twin_plunge.dc,
+            fourier_json.crown_splash.dc,
+            fourier_json.curved_breach.dc,
+        ];
+
+        let mf = manta_json.fourier_xyz.as_ref();
+        let jf = jelly_json.fourier_xyz.as_ref();
+        let manta_wing  = pack_bio_series(mf.and_then(|x| x.wing_y.as_ref()), 6);
+        let manta_spine = pack_bio_series(mf.and_then(|x| x.spine_x.as_ref()), 4);
+        let manta_depth = pack_bio_series(mf.and_then(|x| x.depth_z.as_ref()), 4);
+        let jelly_pulse = pack_bio_series(jf.and_then(|x| x.wing_y.as_ref()), 4);
+        let jelly_heave = pack_bio_series(jf.and_then(|x| x.heave_y.as_ref()), 2);
+        let jelly_drag  = pack_bio_series(jf.and_then(|x| x.spine_x.as_ref()), 3);
+        let bio_hz = [
+            manta_json.cycle_speed_hz.unwrap_or(0.40),
+            jelly_json.cycle_speed_hz.unwrap_or(0.48),
+        ];
+
+        let r = Self {
+            hw,
+            startup_compile_ms,
+            shaders_dir: shaders_dir.to_path_buf(),
+            shader_mtimes,
+            last_hot_check: Instant::now(),
+            prog_wave, prog_oil, prog_sky, prog_vol, prog_surf, prog_under,
+            prog_fish, prog_kelp, prog_life, prog_part,
+            empty_vao, particle_vao, particle_vbo,
+            wave_a, wave_b, oil_a, oil_b, sky_rt, vol_rt,
+            fish_skin, garden_skin, manta_skin, jelly_skin,
+            fish_rig, kelp, wildlife,
+            plunge_f, crown_f, breach_f, fourier_dc,
+            manta_wing, manta_spine, manta_depth, jelly_pulse, jelly_heave, jelly_drag, bio_hz,
+            width: width.max(320),
+            height: height.max(200),
+            prev_fish_x: 0.0,
+            prev_fish_z: 0.0,
+            time_in_under: 0.0,
+            pde_active_timer: 2.0,
+            last_sky_update: -10.0,
+            force_sky_refresh: true,
+            sky_updates: 0,
+            pde_hibernated_frames: 0,
+        };
+        r.upload_static_uniforms(gl);
+        Ok(r)
+    }
+
+    unsafe fn upload_static_uniforms(&self, gl: &glow::Context) {
+        gl.use_program(Some(self.prog_surf));
+        if let Some(l) = gl.get_uniform_location(self.prog_surf, "uPlungeF") { gl.uniform_4_f32_slice(Some(&l), &self.plunge_f); }
+        if let Some(l) = gl.get_uniform_location(self.prog_surf, "uCrownF")  { gl.uniform_4_f32_slice(Some(&l), &self.crown_f); }
+        if let Some(l) = gl.get_uniform_location(self.prog_surf, "uBreachF") { gl.uniform_4_f32_slice(Some(&l), &self.breach_f); }
+        if let Some(l) = gl.get_uniform_location(self.prog_surf, "uFourierDC") { gl.uniform_3_f32_slice(Some(&l), &self.fourier_dc); }
+
+        gl.use_program(Some(self.prog_life));
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uMantaWing")  { gl.uniform_4_f32_slice(Some(&l), &self.manta_wing); }
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uMantaSpine") { gl.uniform_4_f32_slice(Some(&l), &self.manta_spine); }
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uMantaDepth") { gl.uniform_4_f32_slice(Some(&l), &self.manta_depth); }
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uJellyPulse") { gl.uniform_4_f32_slice(Some(&l), &self.jelly_pulse); }
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uJellyHeave") { gl.uniform_4_f32_slice(Some(&l), &self.jelly_heave); }
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uJellyDrag")  { gl.uniform_4_f32_slice(Some(&l), &self.jelly_drag); }
+        if let Some(l) = gl.get_uniform_location(self.prog_life, "uBioCycleHz") { gl.uniform_2_f32(Some(&l), self.bio_hz[0], self.bio_hz[1]); }
+    }
+
+    pub unsafe fn resize(&mut self, gl: &glow::Context, width: i32, height: i32, vol_scale: f32) {
+        self.width = width.max(320);
+        self.height = height.max(200);
+        self.ensure_vol_rt(gl, vol_scale);
+    }
+
+    pub unsafe fn ensure_vol_rt(&mut self, gl: &glow::Context, vol_scale: f32) {
+        let vw = ((self.width as f32) * vol_scale).round().max(160.0) as i32;
+        let vh = ((self.height as f32) * vol_scale).round().max(100.0) as i32;
+        if self.vol_rt.w != vw || self.vol_rt.h != vh {
+            if let Ok(new_rt) = create_rt(gl, vw, vh, true, false, [0.0, 0.0, 0.0, 1.0]) {
+                let old = std::mem::replace(&mut self.vol_rt, new_rt);
+                destroy_rt(gl, old);
+            }
+        }
+    }
+
+    pub unsafe fn poll_hot_reload(&mut self, gl: &glow::Context) {
+        if self.last_hot_check.elapsed().as_millis() < 400 {
+            return;
+        }
+        self.last_hot_check = Instant::now();
+        let mut changed = false;
+        if let Ok(rd) = fs::read_dir(&self.shaders_dir) {
+            for ent in rd.flatten() {
+                if let Ok(md) = ent.metadata() {
+                    if let Ok(mt) = md.modified() {
+                        let p = ent.path();
+                        if self.shader_mtimes.get(&p) != Some(&mt) {
+                            self.shader_mtimes.insert(p, mt);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !changed { return; }
+
+        let t0 = Instant::now();
+        let sd = &self.shaders_dir;
+        let try_swap = |dst: &mut glow::Program, v: &str, f: &str| {
+            match compile_program_files(gl, &sd.join(v), &sd.join(f)) {
+                Ok(new_p) => {
+                    gl.delete_program(*dst);
+                    *dst = new_p;
+                }
+                Err(e) => eprintln!("[Hot-Reload] Keeping previous {f}: {e}"),
+            }
+        };
+        try_swap(&mut self.prog_sky,   "fullscreen.vert", "sky_dome.frag");
+        try_swap(&mut self.prog_vol,   "fullscreen.vert", "volumetric_half.frag");
+        try_swap(&mut self.prog_surf,  "fullscreen.vert", "world_surface.frag");
+        try_swap(&mut self.prog_under, "fullscreen.vert", "world_underwater.frag");
+        try_swap(&mut self.prog_fish,  "skin_fish.vert",  "skin_fish.frag");
+        try_swap(&mut self.prog_life,  "life.vert",       "life.frag");
+        self.upload_static_uniforms(gl);
+        self.force_sky_refresh = true;
+        println!("[Hot-Reload] Shaders reloaded in {:.1} ms", t0.elapsed().as_secs_f32() * 1000.0);
+    }
+
+    pub unsafe fn render(&mut self, gl: &glow::Context, fish: &FlyingFishController, settings: &Settings, elapsed: f32, dt: f32) {
+        self.fish_rig.update_pose(fish, elapsed);
+
+        let dx_world = fish.pos[0] - self.prev_fish_x;
+        let dz_world = fish.pos[2] - self.prev_fish_z;
+        self.prev_fish_x = fish.pos[0];
+        self.prev_fish_z = fish.pos[2];
+
+        let cam_above = fish.cam_pos[1] >= 0.0;
+        if cam_above {
+            self.time_in_under = 0.0;
+        } else {
+            self.time_in_under += dt;
+        }
+
+        let active_splashes = fish.count_active_splashes(elapsed);
+        let near_surface = fish.pos[1].abs() < 2.2 || fish.splash_impulse.abs() > 0.001 || active_splashes > 0;
+        if near_surface {
+            self.pde_active_timer = HIBERNATE_DELAY_SEC;
+        } else {
+            self.pde_active_timer = (self.pde_active_timer - dt).max(0.0);
+        }
+
+        gl.disable(glow::DEPTH_TEST);
+        gl.disable(glow::BLEND);
+        gl.bind_vertex_array(Some(self.empty_vao));
+
+        // PASS 1 & 2: Wave PDE + MilkDrop Oil Feedback (hibernates after 6s calm/deep!)
+        if self.pde_active_timer > 0.0 {
+            gl.use_program(Some(self.prog_wave));
+            gl.viewport(0, 0, SIM_RES, SIM_RES);
+            u2f(gl, self.prog_wave, "uTexel", 1.0 / SIM_RES as f32, 1.0 / SIM_RES as f32);
+            u1f(gl, self.prog_wave, "uFishHeight", fish.pos[1]);
+            u1f(gl, self.prog_wave, "uFishSpeed", fish.speed);
+            u1f(gl, self.prog_wave, "uTime", elapsed);
+
+            for step in 0..2 {
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.wave_b.fbo));
+                gl.active_texture(glow::TEXTURE0);
+                gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex));
+                u1i(gl, self.prog_wave, "uWavePrev", 0);
+                u2f(
+                    gl, self.prog_wave, "uWorldDelta",
+                    if step == 0 { dx_world / WAVE_WORLD_SIZE } else { 0.0 },
+                    if step == 0 { dz_world / WAVE_WORLD_SIZE } else { 0.0 },
+                );
+                u1f(gl, self.prog_wave, "uSplashImpulse", if step == 0 { fish.splash_impulse } else { 0.0 });
+                u1f(gl, self.prog_wave, "uSplashRadius", fish.splash_radius);
+                gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                std::mem::swap(&mut self.wave_a, &mut self.wave_b);
+            }
+
+            if cam_above || self.time_in_under < HIBERNATE_DELAY_SEC {
+                gl.use_program(Some(self.prog_oil));
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.oil_b.fbo));
+                gl.viewport(0, 0, SIM_RES, SIM_RES);
+                gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.oil_a.tex));  u1i(gl, self.prog_oil, "uPrevOil", 0);
+                gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_oil, "uWaveTex", 1);
+                u2f(gl, self.prog_oil, "uTexel", 1.0 / SIM_RES as f32, 1.0 / SIM_RES as f32);
+                u2f(gl, self.prog_oil, "uWorldDelta", dx_world / WAVE_WORLD_SIZE, dz_world / WAVE_WORLD_SIZE);
+                u1f(gl, self.prog_oil, "uTime", elapsed);
+                u1f(gl, self.prog_oil, "uDt", dt);
+                u1f(gl, self.prog_oil, "uFishHeight", fish.pos[1]);
+                u1f(gl, self.prog_oil, "uFishSpeed", fish.speed);
+                u1f(gl, self.prog_oil, "uOilStrength", settings.oil_strength);
+                gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                std::mem::swap(&mut self.oil_a, &mut self.oil_b);
+            }
+        } else {
+            self.pde_hibernated_frames += 1;
+        }
+
+        // PASS 2B: Live Hybrid MilkDrop Sky Dome
+        let target_sky_hz = if cam_above {
+            self.hw.sky_hz_surface
+        } else if self.time_in_under > HIBERNATE_DELAY_SEC {
+            (self.hw.sky_hz_under * 0.5).max(4.0)
+        } else {
+            self.hw.sky_hz_under
+        };
+        if self.force_sky_refresh || (elapsed - self.last_sky_update) >= (1.0 / target_sky_hz) {
+            gl.use_program(Some(self.prog_sky));
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.sky_rt.fbo));
+            gl.viewport(0, 0, self.sky_rt.w, self.sky_rt.h);
+            u1f(gl, self.prog_sky, "uTime", elapsed);
+            u3f(gl, self.prog_sky, "uCamPos", fish.cam_pos);
+            u1i(gl, self.prog_sky, "uThemeMode", settings.theme_mode);
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            self.last_sky_update = elapsed;
+            self.force_sky_refresh = false;
+            self.sky_updates += 1;
+        }
+
+        // Camera matrices
+        let aspect = self.width as f32 / (self.height.max(1) as f32);
+        let fov_rad = fish.cam_fov_deg.to_radians();
+        let tan_half_fov = (fov_rad * 0.5).tan();
+        let mut basis = CamBasis::default();
+        let proj = mat4_perspective(fov_rad, aspect, 0.1, 450.0);
+        let view = mat4_look_at(fish.cam_pos, fish.cam_target, fish.cam_up, &mut basis);
+        let view_proj = mat4_mul(&proj, &view);
+
+        // PASS 2C: Half-Res (0.5x) / Full-Res (1.0x) Volumetric Clouds / God-Rays
+        gl.use_program(Some(self.prog_vol));
+        gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.vol_rt.fbo));
+        gl.viewport(0, 0, self.vol_rt.w, self.vol_rt.h);
+        u2f(gl, self.prog_vol, "uResolution", self.vol_rt.w as f32, self.vol_rt.h as f32);
+        u1f(gl, self.prog_vol, "uTime", elapsed);
+        u3f(gl, self.prog_vol, "uCamPos", fish.cam_pos);
+        u3f(gl, self.prog_vol, "uCamForward", basis.forward);
+        u3f(gl, self.prog_vol, "uCamRight", basis.right);
+        u3f(gl, self.prog_vol, "uCamUp", basis.up);
+        u1f(gl, self.prog_vol, "uFov", tan_half_fov);
+        u1f(gl, self.prog_vol, "uCloudStrength", settings.cloud_strength);
+        u1i(gl, self.prog_vol, "uThemeMode", settings.theme_mode);
+        gl.draw_arrays(glow::TRIANGLES, 0, 3);
+
+        // PASS 3A / 3B: Separate Surface vs Underwater World Shader
+        gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+        gl.viewport(0, 0, self.width, self.height);
+        gl.clear(glow::DEPTH_BUFFER_BIT);
+        gl.enable(glow::DEPTH_TEST);
+        gl.depth_func(glow::ALWAYS);
+        gl.depth_mask(true);
+
+        if cam_above {
+            gl.use_program(Some(self.prog_surf));
+            gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_surf, "uWaveTex", 0);
+            gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.oil_a.tex));  u1i(gl, self.prog_surf, "uOilTex", 1);
+            gl.active_texture(glow::TEXTURE2); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, self.prog_surf, "uSkyTex", 2);
+            gl.active_texture(glow::TEXTURE3); gl.bind_texture(glow::TEXTURE_2D, Some(self.vol_rt.tex)); u1i(gl, self.prog_surf, "uVolTex", 3);
+            u2f(gl, self.prog_surf, "uResolution", self.width as f32, self.height as f32);
+            u1f(gl, self.prog_surf, "uTime", elapsed);
+            u3f(gl, self.prog_surf, "uCamPos", fish.cam_pos);
+            u3f(gl, self.prog_surf, "uCamForward", basis.forward);
+            u3f(gl, self.prog_surf, "uCamRight", basis.right);
+            u3f(gl, self.prog_surf, "uCamUp", basis.up);
+            u1f(gl, self.prog_surf, "uFov", tan_half_fov);
+            u3f(gl, self.prog_surf, "uFishPos", fish.pos);
+            u1f(gl, self.prog_surf, "uWaveWorldSize", WAVE_WORLD_SIZE);
+            u1f(gl, self.prog_surf, "uWaterStrength", settings.water_strength);
+            u1f(gl, self.prog_surf, "uOilStrength", settings.oil_strength);
+            u1i(gl, self.prog_surf, "uThemeMode", settings.theme_mode);
+            u1i(gl, self.prog_surf, "uActiveSplashes", active_splashes);
+            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uSplashEvents") {
+                gl.uniform_4_f32_slice(Some(&l), &fish.splash_events);
+            }
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+        } else {
+            gl.use_program(Some(self.prog_under));
+            gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_under, "uWaveTex", 0);
+            gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, self.prog_under, "uSkyTex", 1);
+            gl.active_texture(glow::TEXTURE2); gl.bind_texture(glow::TEXTURE_2D, Some(self.vol_rt.tex)); u1i(gl, self.prog_under, "uVolTex", 2);
+            u2f(gl, self.prog_under, "uResolution", self.width as f32, self.height as f32);
+            u1f(gl, self.prog_under, "uTime", elapsed);
+            u3f(gl, self.prog_under, "uCamPos", fish.cam_pos);
+            u3f(gl, self.prog_under, "uCamForward", basis.forward);
+            u3f(gl, self.prog_under, "uCamRight", basis.right);
+            u3f(gl, self.prog_under, "uCamUp", basis.up);
+            u1f(gl, self.prog_under, "uFov", tan_half_fov);
+            um4(gl, self.prog_under, "uViewProj", &view_proj);
+            u3f(gl, self.prog_under, "uFishPos", fish.pos);
+            u1f(gl, self.prog_under, "uWaveWorldSize", WAVE_WORLD_SIZE);
+            u1f(gl, self.prog_under, "uWaterStrength", settings.water_strength);
+            u1i(gl, self.prog_under, "uThemeMode", settings.theme_mode);
+            u1i(gl, self.prog_under, "uActiveSplashes", active_splashes);
+            if let Some(l) = gl.get_uniform_location(self.prog_under, "uSplashEvents") {
+                gl.uniform_4_f32_slice(Some(&l), &fish.splash_events);
+            }
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+        }
+
+        gl.depth_func(glow::LESS);
+        gl.enable(glow::DEPTH_TEST);
+        gl.enable(glow::BLEND);
+        gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+
+        // PASS 4: Abyssal Garden + Bio-Fourier 3D Creatures (100% skipped above water!)
+        if !cam_above {
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.garden_skin));
+
+            gl.use_program(Some(self.prog_kelp));
+            u1i(gl, self.prog_kelp, "uGardenSkin", 0);
+            um4(gl, self.prog_kelp, "uViewProj", &view_proj);
+            u3f(gl, self.prog_kelp, "uCamPos", fish.cam_pos);
+            u1f(gl, self.prog_kelp, "uTime", elapsed);
+            gl.bind_vertex_array(Some(self.kelp.vao));
+            gl.draw_elements_instanced(glow::TRIANGLES, self.kelp.index_count, glow::UNSIGNED_SHORT, 0, self.kelp.instance_count);
+
+            gl.use_program(Some(self.prog_life));
+            u1i(gl, self.prog_life, "uGardenSkin", 0);
+            um4(gl, self.prog_life, "uViewProj", &view_proj);
+            u3f(gl, self.prog_life, "uCamPos", fish.cam_pos);
+            u1f(gl, self.prog_life, "uTime", elapsed);
+
+            gl.bind_vertex_array(Some(self.wildlife.coral.vao));
+            gl.draw_elements_instanced(glow::TRIANGLES, self.wildlife.coral.index_count, glow::UNSIGNED_SHORT, 0, self.wildlife.coral.instance_count);
+
+            gl.bind_vertex_array(Some(self.wildlife.school.vao));
+            gl.draw_elements_instanced(glow::TRIANGLES, self.wildlife.school.index_count, glow::UNSIGNED_SHORT, 0, self.wildlife.school.instance_count);
+
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.manta_skin));
+            gl.bind_vertex_array(Some(self.wildlife.manta.vao));
+            gl.draw_elements_instanced(glow::TRIANGLES, self.wildlife.manta.index_count, glow::UNSIGNED_SHORT, 0, self.wildlife.manta.instance_count);
+
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.jelly_skin));
+            gl.depth_mask(false);
+            gl.bind_vertex_array(Some(self.wildlife.jelly.vao));
+            gl.draw_elements_instanced(glow::TRIANGLES, self.wildlife.jelly.index_count, glow::UNSIGNED_SHORT, 0, self.wildlife.jelly.instance_count);
+            gl.depth_mask(true);
+        }
+
+        // PASS 5: Articulated Crystal Flying Fish (1-tap uSkyTex reflection)
+        gl.use_program(Some(self.prog_fish));
+        gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.fish_skin)); u1i(gl, self.prog_fish, "uSkinTex", 0);
+        gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, self.prog_fish, "uSkyTex", 1);
+        um4(gl, self.prog_fish, "uViewProj", &view_proj);
+        u1f(gl, self.prog_fish, "uTime", elapsed);
+        u3f(gl, self.prog_fish, "uCamPos", fish.cam_pos);
+        u1i(gl, self.prog_fish, "uThemeMode", settings.theme_mode);
+
+        let draw_fish = |is_refl: bool| {
+            u1f(gl, self.prog_fish, "uReflection", if is_refl { 1.0 } else { 0.0 });
+            for part in &self.fish_rig.parts {
+                gl.bind_vertex_array(Some(part.vao));
+                um4(gl, self.prog_fish, "uPartWorld", &part.world_mat);
+                gl.draw_elements(glow::TRIANGLES, part.index_count, glow::UNSIGNED_SHORT, 0);
+            }
+        };
+        if cam_above && fish.pos[1] > -0.35 {
+            gl.depth_mask(false);
+            draw_fish(true);
+            gl.depth_mask(true);
+        }
+        draw_fish(false);
+
+        // PASS 6: Ballistic Water Droplets & Underwater Bubbles
+        if fish.active_particles > 0 {
+            gl.depth_mask(false);
+            gl.use_program(Some(self.prog_part));
+            gl.bind_vertex_array(Some(self.particle_vao));
+            gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.particle_vbo));
+            gl.buffer_sub_data_u8_slice(
+                glow::ARRAY_BUFFER,
+                0,
+                as_u8_slice(&fish.particle_buffer[..fish.active_particles * 8]),
+            );
+            um4(gl, self.prog_part, "uViewProj", &view_proj);
+            u1f(gl, self.prog_part, "uPixelRatio", 1.0);
+            gl.draw_arrays(glow::POINTS, 0, fish.active_particles as i32);
+            gl.depth_mask(true);
+        }
+    }
+}
+
+unsafe fn u1i(gl: &glow::Context, p: glow::Program, name: &str, v: i32) {
+    if let Some(l) = gl.get_uniform_location(p, name) { gl.uniform_1_i32(Some(&l), v); }
+}
+unsafe fn u1f(gl: &glow::Context, p: glow::Program, name: &str, v: f32) {
+    if let Some(l) = gl.get_uniform_location(p, name) { gl.uniform_1_f32(Some(&l), v); }
+}
+unsafe fn u2f(gl: &glow::Context, p: glow::Program, name: &str, x: f32, y: f32) {
+    if let Some(l) = gl.get_uniform_location(p, name) { gl.uniform_2_f32(Some(&l), x, y); }
+}
+unsafe fn u3f(gl: &glow::Context, p: glow::Program, name: &str, v: [f32; 3]) {
+    if let Some(l) = gl.get_uniform_location(p, name) { gl.uniform_3_f32(Some(&l), v[0], v[1], v[2]); }
+}
+unsafe fn um4(gl: &glow::Context, p: glow::Program, name: &str, m: &[f32; 16]) {
+    if let Some(l) = gl.get_uniform_location(p, name) { gl.uniform_matrix_4_f32_slice(Some(&l), false, m); }
+}
