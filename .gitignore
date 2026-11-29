@@ -1,0 +1,24 @@
+# Python & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv*/
+venv/
+
+# Downloaded video clips & temporary studio cache
+tools/bio_fourier_studio/.cache/
+*.mp4
+*.mkv
+*.webm
+*.mov
+
+# Large AI weights (>100MB — see docs/GUIA_TECNICO_E_CONTINUIDADE.md to download SegNext HQSeg-44K)
+*.pth
+*.ckpt
+*.onnx
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

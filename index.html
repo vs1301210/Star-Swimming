@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Swimming — Mar de Estrelas (Linha do Tempo Completa)</title>
+  <link rel="stylesheet" href="styles.css?v=25" />
+</head>
+<body>
+  <!-- Single-mode full-bleed real build viewport (1 WebGL context = full 60 FPS) -->
+  <iframe id="stage-single" class="stage-frame" title="Star Swimming — Versão Ativa" allow="fullscreen"></iframe>
+
+  <!-- Dual-engine Split-Screen viewport comparing ANY two real historical builds side by side -->
+  <div id="stage-split-wrap" class="stage-split-wrap" hidden>
+    <iframe id="stage-left" class="stage-frame stage-frame--left" title="Star Swimming — Versão Esquerda (Antes)"></iframe>
+    <iframe id="stage-right" class="stage-frame stage-frame--right" title="Star Swimming — Versão Direita (Depois)"></iframe>
+  </div>
+
+  <!-- Live Split-Screen Draggable Divider & Side Badges (visible only in Split Mode) -->
+  <div id="split-overlay" class="split-overlay" hidden>
+    <div id="split-tag-left" class="split-side-tag split-side-tag--left">v1.0</div>
+    <div id="split-tag-right" class="split-side-tag split-side-tag--right">v7.1</div>
+    <div id="split-divider" class="split-divider" role="separator" aria-orientation="vertical" aria-label="Arrastar divisória de comparação Split" tabindex="0">
+      <div class="split-handle">
+        <img src="assets/icons/drag_indicator.svg" alt="" width="18" height="18" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-left M3 Version Presentation & Split Toolbar -->
+  <nav class="version-dock" aria-label="Seletor de versões do jogo">
+    <button id="btn-version-panel" class="m3-pill-btn" type="button" aria-expanded="true" title="Abrir/ocultar linha do tempo das versões (V)">
+      <img src="assets/icons/history.svg" alt="" width="18" height="18" />
+      <span class="pill-label">Versão</span>
+      <span id="active-version-badge" class="pill-badge">v7.1</span>
+    </button>
+    <button id="btn-ver-prev" class="m3-icon-btn m3-icon-btn--sm" type="button" title="Build anterior na linha do tempo" aria-label="Versão anterior">
+      <img src="assets/icons/chevron_left.svg" alt="" width="18" height="18" />
+    </button>
+    <button id="btn-ver-next" class="m3-icon-btn m3-icon-btn--sm" type="button" title="Próxima build na linha do tempo" aria-label="Próxima versão">
+      <img src="assets/icons/chevron_right.svg" alt="" width="18" height="18" />
+    </button>
+    <button id="btn-split-mode" class="m3-pill-btn" type="button" aria-pressed="false" title="Comparar duas builds reais lado a lado (Split)">
+      <img src="assets/icons/compare.svg" alt="" width="18" height="18" />
+      <span class="pill-label">Split</span>
+    </button>
+  </nav>
+
+  <!-- Collapsible M3 In-Game Version Presentation Card (v1..v7 + x.x sub-versions) -->
+  <aside id="version-panel" class="version-card" aria-label="Apresentação da evolução do jogo">
+    <div class="sheet-header">
+      <h2 id="ver-panel-heading" class="sheet-title">Evolução do Jogo</h2>
+      <button id="btn-close-version" class="m3-icon-btn m3-icon-btn--compact" type="button" aria-label="Ocultar painel de versões">
+        <img src="assets/icons/close.svg" alt="" width="20" height="20" />
+      </button>
+    </div>
+
+    <!-- Single-Version Presentation View -->
+    <div id="ver-single-view">
+      <div id="ver-major-pills" class="ver-pills" role="tablist" aria-label="Grandes eras (v1 a v7)"></div>
+
+      <div class="ver-era-row">
+        <span id="ver-era-caption" class="ver-era-caption"></span>
+        <span id="ver-date-badge" class="ver-date-badge"></span>
+      </div>
+
+      <div id="ver-minor-pills" class="ver-sub-pills" role="tablist" aria-label="Atualizações intermediárias (x.x)"></div>
+
+      <div class="ver-meta-row">
+        <h3 id="ver-title" class="ver-title">v7.1 — Harmonia Total</h3>
+        <div id="ver-tags" class="ver-tags"></div>
+      </div>
+
+      <p id="ver-summary" class="ver-summary"></p>
+      <ul id="ver-changes" class="ver-changes"></ul>
+
+      <div class="ver-actions">
+        <div class="ver-step-group">
+          <button id="btn-card-prev" class="m3-text-btn" type="button">Anterior</button>
+          <button id="btn-card-next" class="m3-text-btn" type="button">Próxima</button>
+        </div>
+        <button id="btn-card-split" class="m3-tonal-btn" type="button">
+          <img src="assets/icons/compare.svg" alt="" width="16" height="16" />
+          <span>Comparar Split</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Split-Screen Comparison Selector View -->
+    <div id="ver-split-view" hidden>
+      <div class="split-picker-block">
+        <span class="section-caption">Lado Esquerdo (Antes)</span>
+        <div id="split-majors-left" class="ver-pills"></div>
+        <div id="split-minors-left" class="ver-sub-pills"></div>
+        <p id="split-desc-left" class="split-desc"></p>
+      </div>
+
+      <div class="sheet-divider"></div>
+
+      <div class="split-picker-block">
+        <span class="section-caption">Lado Direito (Depois)</span>
+        <div id="split-majors-right" class="ver-pills"></div>
+        <div id="split-minors-right" class="ver-sub-pills"></div>
+        <p id="split-desc-right" class="split-desc"></p>
+      </div>
+
+      <div class="ver-actions">
+        <span class="split-tip">Arraste a divisória · Teclado sincronizado</span>
+        <button id="btn-exit-split" class="m3-text-btn" type="button">Sair do Split</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Unified bottom controls hint shown ONLY during Split-Screen (Single Mode uses each build's own hint) -->
+  <div id="split-controls-hint" class="controls-hint" role="status" aria-live="polite" hidden>
+    <div class="hint-keys">
+      <span class="key-pill"><kbd>W</kbd><kbd>S</kbd> subir / mergulhar · <kbd>A</kbd><kbd>D</kbd> virar</span>
+      <span class="hint-sep" aria-hidden="true">·</span>
+      <span class="key-pill"><kbd>Shift</kbd> acelerar</span>
+      <span class="hint-sep" aria-hidden="true">·</span>
+      <span class="key-pill"><kbd>Espaço</kbd> saltar e planar</span>
+      <span class="hint-sep" aria-hidden="true">·</span>
+      <span class="key-pill"><kbd>V</kbd> versões</span>
+    </div>
+  </div>
+
+  <script type="module" src="js/history_host.js?v=26"></script>
+</body>
+</html>

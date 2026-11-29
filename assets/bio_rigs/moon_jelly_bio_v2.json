@@ -1,0 +1,355 @@
+{
+  "name": "moon_jelly_bio_v2",
+  "displayName": "Água-Viva Bio-3D (Nova Skin)",
+  "creatureType": "jellyfish",
+  "symmetry": "radial",
+  "symmetryPhase": "radial",
+  "reconstructedSide": "none",
+  "hiddenSideReconstructed": false,
+  "source": "bio_fourier://aurelia_3d",
+  "cycleSpeedHz": 0.48,
+  "skinUrl": "/skins/skins/moon_jelly_bio_skin.png",
+  "skinUvRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ],
+  "epicycles": [
+    {
+      "k": 1,
+      "amp": 0.74281,
+      "phase": -0.0
+    },
+    {
+      "k": 3,
+      "amp": 0.10068,
+      "phase": -0.0
+    },
+    {
+      "k": -1,
+      "amp": 0.09343,
+      "phase": 3.14159
+    },
+    {
+      "k": 5,
+      "amp": 0.08836,
+      "phase": -0.0
+    },
+    {
+      "k": -3,
+      "amp": 0.07738,
+      "phase": -3.14159
+    },
+    {
+      "k": 2,
+      "amp": 0.07461,
+      "phase": -1.5708
+    },
+    {
+      "k": -5,
+      "amp": 0.06661,
+      "phase": -3.14159
+    },
+    {
+      "k": -6,
+      "amp": 0.06393,
+      "phase": 1.5708
+    },
+    {
+      "k": 6,
+      "amp": 0.05925,
+      "phase": 1.5708
+    },
+    {
+      "k": -10,
+      "amp": 0.03466,
+      "phase": 1.5708
+    },
+    {
+      "k": -8,
+      "amp": 0.03251,
+      "phase": 1.5708
+    },
+    {
+      "k": 8,
+      "amp": 0.02856,
+      "phase": 1.5708
+    },
+    {
+      "k": 10,
+      "amp": 0.02839,
+      "phase": 1.5708
+    },
+    {
+      "k": 12,
+      "amp": 0.02536,
+      "phase": 1.5708
+    },
+    {
+      "k": 7,
+      "amp": 0.02334,
+      "phase": -0.0
+    },
+    {
+      "k": -12,
+      "amp": 0.02318,
+      "phase": 1.5708
+    },
+    {
+      "k": 9,
+      "amp": 0.02078,
+      "phase": 0.0
+    },
+    {
+      "k": -4,
+      "amp": 0.02035,
+      "phase": 1.5708
+    }
+  ],
+  "epicyclesZ": [
+    {
+      "k": 1,
+      "amp": 0.18885,
+      "phase": 1.5708
+    },
+    {
+      "k": 3,
+      "amp": 0.01961,
+      "phase": 1.5708
+    },
+    {
+      "k": -1,
+      "amp": 0.02375,
+      "phase": 4.71239
+    },
+    {
+      "k": 5,
+      "amp": 0.01395,
+      "phase": 1.5708
+    },
+    {
+      "k": -3,
+      "amp": 0.01507,
+      "phase": -1.57079
+    },
+    {
+      "k": 2,
+      "amp": 0.01646,
+      "phase": -0.0
+    },
+    {
+      "k": -5,
+      "amp": 0.01052,
+      "phase": -1.57079
+    },
+    {
+      "k": -6,
+      "amp": 0.00922,
+      "phase": 3.1416
+    },
+    {
+      "k": 6,
+      "amp": 0.00855,
+      "phase": 3.1416
+    },
+    {
+      "k": -10,
+      "amp": 0.00371,
+      "phase": 3.1416
+    }
+  ],
+  "spine": {
+    "nodes": [
+      {
+        "s": 0.0,
+        "len": 0.0,
+        "radius": 0.1957,
+        "thickness": 0.1908,
+        "wingSpan": 0.2084,
+        "stiffness": 0.78
+      },
+      {
+        "s": 0.1111,
+        "len": 0.2444,
+        "radius": 0.5425,
+        "thickness": 0.5288,
+        "wingSpan": 0.5775,
+        "stiffness": 0.714
+      },
+      {
+        "s": 0.2222,
+        "len": 0.2444,
+        "radius": 0.7906,
+        "thickness": 0.7706,
+        "wingSpan": 0.8414,
+        "stiffness": 0.648
+      },
+      {
+        "s": 0.3333,
+        "len": 0.2444,
+        "radius": 0.8692,
+        "thickness": 0.8472,
+        "wingSpan": 0.9251,
+        "stiffness": 0.582
+      },
+      {
+        "s": 0.4444,
+        "len": 0.2444,
+        "radius": 0.4851,
+        "thickness": 0.488,
+        "wingSpan": 0.4794,
+        "stiffness": 0.243
+      },
+      {
+        "s": 0.5556,
+        "len": 0.2444,
+        "radius": 0.42,
+        "thickness": 0.4225,
+        "wingSpan": 0.4151,
+        "stiffness": 0.212
+      },
+      {
+        "s": 0.6667,
+        "len": 0.2444,
+        "radius": 0.355,
+        "thickness": 0.3571,
+        "wingSpan": 0.3508,
+        "stiffness": 0.181
+      },
+      {
+        "s": 0.7778,
+        "len": 0.2444,
+        "radius": 0.2899,
+        "thickness": 0.2916,
+        "wingSpan": 0.2865,
+        "stiffness": 0.15
+      },
+      {
+        "s": 0.8889,
+        "len": 0.2444,
+        "radius": 0.2249,
+        "thickness": 0.2262,
+        "wingSpan": 0.2222,
+        "stiffness": 0.119
+      },
+      {
+        "s": 1.0,
+        "len": 0.2444,
+        "radius": 0.1598,
+        "thickness": 0.1608,
+        "wingSpan": 0.1579,
+        "stiffness": 0.087
+      }
+    ],
+    "maxYawRad": 0.4,
+    "maxPitchRad": 0.38,
+    "lateralWaveAmp": 0.06,
+    "lateralWaveFreq": 1.1
+  },
+  "fourierXYZ": {
+    "wingY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.33925,
+          "phase": 0.0
+        },
+        {
+          "ks": 1,
+          "kt": -2,
+          "amp": 0.12015,
+          "phase": -0.75
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.00858,
+          "phase": 1.2
+        }
+      ]
+    },
+    "spineX": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.09425,
+          "phase": 0.4
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.00512,
+          "phase": 1.65
+        }
+      ]
+    },
+    "heaveY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "k": 1,
+          "amp": 0.22,
+          "phase": -1.15
+        },
+        {
+          "k": 2,
+          "amp": 0.065,
+          "phase": -2.1
+        }
+      ]
+    },
+    "depthZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.10875,
+          "phase": 1.57
+        }
+      ]
+    },
+    "chordZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.055,
+          "phase": 0.9
+        }
+      ]
+    }
+  },
+  "observations": [],
+  "stats": {
+    "vertexBudget": 130,
+    "harmonicsCount": 26,
+    "framesAnalyzed": 96,
+    "shotsFused": 2,
+    "anglesCovered": [
+      "side_xy",
+      "top_xz"
+    ]
+  },
+  "sourcePreviewFrames": [],
+  "anatomyAudit": {
+    "status": "PASS",
+    "creatureType": "jellyfish",
+    "headTailReordered": false,
+    "wingPeakNode": "P3",
+    "wingPeakS": 0.3333,
+    "contourAlignedDeg": 0.0,
+    "wingScaleApplied": 0.975,
+    "spineScaleApplied": 1.0,
+    "stiffnessRange": [
+      0.78,
+      0.087
+    ]
+  }
+}

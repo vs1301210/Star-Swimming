@@ -1,0 +1,251 @@
+{
+  "name": "moon_jellyfish",
+  "displayName": "Água-Viva Abissal",
+  "creatureType": "jellyfish",
+  "symmetry": "radial",
+  "source": "preset://biology/moon_jellyfish",
+  "cycleSpeedHz": 0.48,
+  "skinUrl": "/skins/garden_skin.png",
+  "skinUvRect": [
+    0.0,
+    0.5,
+    0.5,
+    1.0
+  ],
+  "epicycles": [
+    {
+      "k": 1,
+      "amp": 0.67312,
+      "phase": -0.0
+    },
+    {
+      "k": 0,
+      "amp": 0.13259,
+      "phase": 1.63482
+    },
+    {
+      "k": -2,
+      "amp": 0.11598,
+      "phase": 1.6552
+    },
+    {
+      "k": -1,
+      "amp": 0.06188,
+      "phase": -3.14159
+    },
+    {
+      "k": -4,
+      "amp": 0.04274,
+      "phase": 2.0393
+    },
+    {
+      "k": 2,
+      "amp": 0.03813,
+      "phase": -1.83009
+    },
+    {
+      "k": 4,
+      "amp": 0.02945,
+      "phase": -2.2855
+    },
+    {
+      "k": -6,
+      "amp": 0.02263,
+      "phase": 1.65422
+    },
+    {
+      "k": -8,
+      "amp": 0.02205,
+      "phase": 0.79729
+    },
+    {
+      "k": 5,
+      "amp": 0.02078,
+      "phase": -1.29663
+    },
+    {
+      "k": 7,
+      "amp": 0.02078,
+      "phase": -1.29663
+    },
+    {
+      "k": -7,
+      "amp": 0.02078,
+      "phase": 1.29663
+    },
+    {
+      "k": -5,
+      "amp": 0.02078,
+      "phase": 1.29663
+    },
+    {
+      "k": 8,
+      "amp": 0.01943,
+      "phase": -0.65534
+    },
+    {
+      "k": 6,
+      "amp": 0.01574,
+      "phase": -1.69087
+    },
+    {
+      "k": -10,
+      "amp": 0.01312,
+      "phase": 1.14204
+    }
+  ],
+  "spine": {
+    "nodes": [
+      {
+        "s": 0.0,
+        "len": 0.0,
+        "radius": 0.16,
+        "thickness": 0.16,
+        "wingSpan": 0.22
+      },
+      {
+        "s": 0.14,
+        "len": 0.16,
+        "radius": 0.52,
+        "thickness": 0.52,
+        "wingSpan": 0.6
+      },
+      {
+        "s": 0.3,
+        "len": 0.18,
+        "radius": 0.68,
+        "thickness": 0.68,
+        "wingSpan": 0.74
+      },
+      {
+        "s": 0.45,
+        "len": 0.24,
+        "radius": 0.32,
+        "thickness": 0.32,
+        "wingSpan": 0.36
+      },
+      {
+        "s": 0.62,
+        "len": 0.32,
+        "radius": 0.24,
+        "thickness": 0.24,
+        "wingSpan": 0.26
+      },
+      {
+        "s": 0.8,
+        "len": 0.36,
+        "radius": 0.16,
+        "thickness": 0.16,
+        "wingSpan": 0.18
+      },
+      {
+        "s": 1.0,
+        "len": 0.4,
+        "radius": 0.08,
+        "thickness": 0.08,
+        "wingSpan": 0.1
+      }
+    ],
+    "maxYawRad": 0.45,
+    "maxPitchRad": 0.45,
+    "lateralWaveAmp": 0.18,
+    "lateralWaveFreq": 1.2
+  },
+  "fourierXYZ": {
+    "wingY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 0,
+          "kt": 1,
+          "amp": 0.15587,
+          "phase": -2.2982
+        },
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.08078,
+          "phase": -1.1146
+        },
+        {
+          "ks": 0,
+          "kt": 2,
+          "amp": 0.0338,
+          "phase": -2.24688
+        },
+        {
+          "ks": 1,
+          "kt": -2,
+          "amp": 0.02353,
+          "phase": -1.95156
+        },
+        {
+          "ks": 1,
+          "kt": 1,
+          "amp": 0.01795,
+          "phase": 0.34184
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.01539,
+          "phase": -1.18571
+        },
+        {
+          "ks": 1,
+          "kt": 2,
+          "amp": 0.00841,
+          "phase": -1.36888
+        },
+        {
+          "ks": 2,
+          "kt": -2,
+          "amp": 0.00816,
+          "phase": -1.63409
+        }
+      ]
+    },
+    "heaveY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "k": 1,
+          "amp": 0.18,
+          "phase": -2.0708
+        },
+        {
+          "k": 2,
+          "amp": 0.05,
+          "phase": -1.5708
+        }
+      ]
+    },
+    "spineX": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.16,
+          "phase": 0.4
+        }
+      ]
+    },
+    "chordZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.14,
+          "phase": 1.9
+        }
+      ]
+    }
+  },
+  "stats": {
+    "vertexBudget": 96,
+    "harmonicsCount": 24
+  },
+  "sourcePreviewFrames": []
+}

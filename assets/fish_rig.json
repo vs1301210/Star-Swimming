@@ -1,0 +1,515 @@
+{
+  "name": "Exocoetidae Flying Fish (Naturalistic Smooth)",
+  "textureWidth": 256,
+  "textureHeight": 256,
+  "scale": 0.062,
+  "parts": [
+    {
+      "name": "torso_front",
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "boxes": [
+        {
+          "size": [
+            5.4,
+            5.2,
+            11.0
+          ],
+          "offset": [
+            0,
+            0,
+            1.2
+          ],
+          "uv": [
+            0,
+            28
+          ],
+          "uvSize": [
+            14,
+            12,
+            22
+          ],
+          "layer": "base"
+        }
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "torso_front",
+      "pivot": [
+        0,
+        0.15,
+        6.6
+      ],
+      "boxes": [
+        {
+          "size": [
+            4.8,
+            4.4,
+            5.6
+          ],
+          "offset": [
+            0,
+            -0.05,
+            2.5
+          ],
+          "uv": [
+            0,
+            0
+          ],
+          "uvSize": [
+            12,
+            10,
+            12
+          ],
+          "layer": "base"
+        },
+        {
+          "size": [
+            3.6,
+            2.8,
+            2.4
+          ],
+          "offset": [
+            0,
+            -0.3,
+            5.6
+          ],
+          "uv": [
+            0,
+            0
+          ],
+          "uvSize": [
+            12,
+            10,
+            12
+          ],
+          "layer": "base"
+        }
+      ]
+    },
+    {
+      "name": "torso_mid",
+      "parent": "torso_front",
+      "pivot": [
+        0,
+        0.0,
+        -4.2
+      ],
+      "boxes": [
+        {
+          "size": [
+            4.4,
+            4.4,
+            8.8
+          ],
+          "offset": [
+            0,
+            0,
+            -4.1
+          ],
+          "uv": [
+            0,
+            68
+          ],
+          "uvSize": [
+            12,
+            10,
+            18
+          ],
+          "layer": "base"
+        }
+      ]
+    },
+    {
+      "name": "torso_back",
+      "parent": "torso_mid",
+      "pivot": [
+        0,
+        0.0,
+        -8.3
+      ],
+      "boxes": [
+        {
+          "size": [
+            3.2,
+            3.3,
+            7.6
+          ],
+          "offset": [
+            0,
+            0,
+            -3.5
+          ],
+          "uv": [
+            0,
+            104
+          ],
+          "uvSize": [
+            8,
+            8,
+            16
+          ],
+          "layer": "base"
+        },
+        {
+          "size": [
+            0.35,
+            3.2,
+            5.6
+          ],
+          "offset": [
+            0,
+            2.6,
+            -2.5
+          ],
+          "rot": [
+            -0.3,
+            0,
+            0
+          ],
+          "uv": [
+            152,
+            96
+          ],
+          "uvSize": [
+            2,
+            8,
+            12
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "tail_base",
+      "parent": "torso_back",
+      "pivot": [
+        0,
+        0,
+        -7.1
+      ],
+      "boxes": [
+        {
+          "size": [
+            2.0,
+            2.2,
+            5.6
+          ],
+          "offset": [
+            0,
+            0,
+            -2.6
+          ],
+          "uv": [
+            0,
+            136
+          ],
+          "uvSize": [
+            6,
+            6,
+            12
+          ],
+          "layer": "base"
+        }
+      ]
+    },
+    {
+      "name": "tail_fin",
+      "parent": "tail_base",
+      "pivot": [
+        0,
+        0,
+        -5.2
+      ],
+      "boxes": [
+        {
+          "size": [
+            0.32,
+            8.0,
+            5.6
+          ],
+          "offset": [
+            0,
+            3.6,
+            -3.2
+          ],
+          "rot": [
+            -0.58,
+            0,
+            0
+          ],
+          "uv": [
+            88,
+            96
+          ],
+          "uvSize": [
+            2,
+            18,
+            14
+          ],
+          "layer": "overlay"
+        },
+        {
+          "size": [
+            0.32,
+            11.4,
+            6.8
+          ],
+          "offset": [
+            0,
+            -5.0,
+            -4.0
+          ],
+          "rot": [
+            0.54,
+            0,
+            0
+          ],
+          "uv": [
+            88,
+            136
+          ],
+          "uvSize": [
+            2,
+            24,
+            18
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_left_inner",
+      "parent": "torso_front",
+      "pivot": [
+        2.5,
+        1.35,
+        4.4
+      ],
+      "boxes": [
+        {
+          "size": [
+            19.0,
+            0.34,
+            10.6
+          ],
+          "offset": [
+            9.4,
+            0,
+            -3.2
+          ],
+          "rot": [
+            -0.05,
+            0.24,
+            0.1
+          ],
+          "uv": [
+            88,
+            0
+          ],
+          "uvSize": [
+            36,
+            2,
+            22
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_left_outer",
+      "parent": "wing_left_inner",
+      "pivot": [
+        18.4,
+        0.0,
+        -2.6
+      ],
+      "boxes": [
+        {
+          "size": [
+            19.5,
+            0.28,
+            7.6
+          ],
+          "offset": [
+            9.4,
+            0,
+            -1.6
+          ],
+          "rot": [
+            -0.04,
+            0.28,
+            0.08
+          ],
+          "uv": [
+            88,
+            36
+          ],
+          "uvSize": [
+            40,
+            2,
+            18
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_right_inner",
+      "parent": "torso_front",
+      "pivot": [
+        -2.5,
+        1.35,
+        4.4
+      ],
+      "boxes": [
+        {
+          "size": [
+            19.0,
+            0.34,
+            10.6
+          ],
+          "offset": [
+            -9.4,
+            0,
+            -3.2
+          ],
+          "rot": [
+            -0.05,
+            -0.24,
+            -0.1
+          ],
+          "uv": [
+            88,
+            0
+          ],
+          "uvSize": [
+            36,
+            2,
+            22
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_right_outer",
+      "parent": "wing_right_inner",
+      "pivot": [
+        -18.4,
+        0.0,
+        -2.6
+      ],
+      "boxes": [
+        {
+          "size": [
+            19.5,
+            0.28,
+            7.6
+          ],
+          "offset": [
+            -9.4,
+            0,
+            -1.6
+          ],
+          "rot": [
+            -0.04,
+            -0.28,
+            -0.08
+          ],
+          "uv": [
+            88,
+            36
+          ],
+          "uvSize": [
+            40,
+            2,
+            18
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "pelvic_left",
+      "parent": "torso_mid",
+      "pivot": [
+        1.8,
+        -1.5,
+        -3.2
+      ],
+      "boxes": [
+        {
+          "size": [
+            10.6,
+            0.28,
+            5.6
+          ],
+          "offset": [
+            5.2,
+            0,
+            -1.8
+          ],
+          "rot": [
+            -0.03,
+            0.28,
+            -0.06
+          ],
+          "uv": [
+            88,
+            68
+          ],
+          "uvSize": [
+            20,
+            2,
+            12
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "pelvic_right",
+      "parent": "torso_mid",
+      "pivot": [
+        -1.8,
+        -1.5,
+        -3.2
+      ],
+      "boxes": [
+        {
+          "size": [
+            10.6,
+            0.28,
+            5.6
+          ],
+          "offset": [
+            -5.2,
+            0,
+            -1.8
+          ],
+          "rot": [
+            -0.03,
+            -0.28,
+            0.06
+          ],
+          "uv": [
+            88,
+            68
+          ],
+          "uvSize": [
+            20,
+            2,
+            12
+          ],
+          "layer": "overlay"
+        }
+      ]
+    }
+  ]
+}

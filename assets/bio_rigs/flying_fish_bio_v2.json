@@ -1,0 +1,367 @@
+{
+  "name": "flying_fish_bio_v2",
+  "displayName": "Peixe-Voador Bio-3D (Nova Skin)",
+  "creatureType": "flying_fish",
+  "symmetry": "bilateral",
+  "symmetryPhase": "anti_phase",
+  "reconstructedSide": "left",
+  "hiddenSideReconstructed": true,
+  "source": "bio_fourier://exocoetidae_3d",
+  "cycleSpeedHz": 1.15,
+  "skinUrl": "/skins/skins/flying_fish_bio_skin.png",
+  "skinUvRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ],
+  "epicycles": [
+    {
+      "k": -1,
+      "amp": 0.61567,
+      "phase": 1.56702
+    },
+    {
+      "k": -2,
+      "amp": 0.17268,
+      "phase": 1.58653
+    },
+    {
+      "k": 2,
+      "amp": 0.17267,
+      "phase": -1.5845
+    },
+    {
+      "k": 1,
+      "amp": 0.10483,
+      "phase": 1.54538
+    },
+    {
+      "k": -3,
+      "amp": 0.08426,
+      "phase": 1.54366
+    },
+    {
+      "k": 4,
+      "amp": 0.06898,
+      "phase": 1.60557
+    },
+    {
+      "k": -4,
+      "amp": 0.06884,
+      "phase": -1.60527
+    },
+    {
+      "k": 5,
+      "amp": 0.04734,
+      "phase": 1.52318
+    },
+    {
+      "k": 6,
+      "amp": 0.03272,
+      "phase": 1.62736
+    },
+    {
+      "k": -6,
+      "amp": 0.03262,
+      "phase": -1.64103
+    },
+    {
+      "k": -8,
+      "amp": 0.02393,
+      "phase": -1.68497
+    },
+    {
+      "k": 8,
+      "amp": 0.02382,
+      "phase": 1.66065
+    },
+    {
+      "k": -9,
+      "amp": 0.02088,
+      "phase": 1.45683
+    },
+    {
+      "k": -11,
+      "amp": 0.02067,
+      "phase": 1.44841
+    },
+    {
+      "k": -5,
+      "amp": 0.01854,
+      "phase": -1.42072
+    },
+    {
+      "k": -13,
+      "amp": 0.01749,
+      "phase": 1.4593
+    },
+    {
+      "k": 11,
+      "amp": 0.01452,
+      "phase": -1.42918
+    },
+    {
+      "k": 13,
+      "amp": 0.01304,
+      "phase": -1.44001
+    }
+  ],
+  "epicyclesZ": [
+    {
+      "k": -1,
+      "amp": 0.11479,
+      "phase": 3.13782
+    },
+    {
+      "k": -2,
+      "amp": 0.02793,
+      "phase": 3.15733
+    },
+    {
+      "k": 2,
+      "amp": 0.02793,
+      "phase": -0.0137
+    },
+    {
+      "k": 1,
+      "amp": 0.01954,
+      "phase": 3.11618
+    },
+    {
+      "k": -3,
+      "amp": 0.01204,
+      "phase": 3.11446
+    },
+    {
+      "k": 4,
+      "amp": 0.00882,
+      "phase": 3.17637
+    },
+    {
+      "k": -4,
+      "amp": 0.00881,
+      "phase": -0.03447
+    },
+    {
+      "k": 5,
+      "amp": 0.00548,
+      "phase": 3.09398
+    },
+    {
+      "k": 6,
+      "amp": 0.00346,
+      "phase": 3.19816
+    },
+    {
+      "k": -6,
+      "amp": 0.00345,
+      "phase": -0.07023
+    }
+  ],
+  "spine": {
+    "nodes": [
+      {
+        "s": 0.0,
+        "len": 0.0,
+        "radius": 0.1112,
+        "thickness": 0.1034,
+        "wingSpan": 0.0724,
+        "stiffness": 0.7
+      },
+      {
+        "s": 0.1111,
+        "len": 0.2667,
+        "radius": 0.1867,
+        "thickness": 0.1737,
+        "wingSpan": 0.22,
+        "stiffness": 0.7
+      },
+      {
+        "s": 0.2222,
+        "len": 0.2667,
+        "radius": 0.2343,
+        "thickness": 0.2101,
+        "wingSpan": 1.2909,
+        "stiffness": 0.555
+      },
+      {
+        "s": 0.3333,
+        "len": 0.2667,
+        "radius": 0.21,
+        "thickness": 0.1883,
+        "wingSpan": 1.5614,
+        "stiffness": 0.485
+      },
+      {
+        "s": 0.4444,
+        "len": 0.2667,
+        "radius": 0.1582,
+        "thickness": 0.1472,
+        "wingSpan": 0.7658,
+        "stiffness": 0.416
+      },
+      {
+        "s": 0.5556,
+        "len": 0.2667,
+        "radius": 0.1372,
+        "thickness": 0.1277,
+        "wingSpan": 0.1253,
+        "stiffness": 0.298
+      },
+      {
+        "s": 0.6667,
+        "len": 0.2667,
+        "radius": 0.1017,
+        "thickness": 0.0947,
+        "wingSpan": 0.0966,
+        "stiffness": 0.248
+      },
+      {
+        "s": 0.7778,
+        "len": 0.2667,
+        "radius": 0.0663,
+        "thickness": 0.0617,
+        "wingSpan": 0.0679,
+        "stiffness": 0.199
+      },
+      {
+        "s": 0.8889,
+        "len": 0.2667,
+        "radius": 0.0616,
+        "thickness": 0.0573,
+        "wingSpan": 0.2403,
+        "stiffness": 0.15
+      },
+      {
+        "s": 1.0,
+        "len": 0.2667,
+        "radius": 0.0788,
+        "thickness": 0.0733,
+        "wingSpan": 0.4528,
+        "stiffness": 0.15
+      }
+    ],
+    "maxYawRad": 0.34,
+    "maxPitchRad": 0.26,
+    "lateralWaveAmp": 0.12,
+    "lateralWaveFreq": 1.6
+  },
+  "fourierXYZ": {
+    "wingY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.232,
+          "phase": 0.25
+        },
+        {
+          "ks": 0,
+          "kt": 1,
+          "amp": 0.0495,
+          "phase": -0.4
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.0072,
+          "phase": 1.1
+        }
+      ]
+    },
+    "spineX": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.232,
+          "phase": 0.0
+        },
+        {
+          "ks": 1,
+          "kt": -2,
+          "amp": 0.0406,
+          "phase": -0.6
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.0088,
+          "phase": 0.85
+        }
+      ]
+    },
+    "heaveY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "k": 1,
+          "amp": 0.04,
+          "phase": 0.0
+        },
+        {
+          "k": 2,
+          "amp": 0.015,
+          "phase": 1.2
+        }
+      ]
+    },
+    "depthZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.09425,
+          "phase": 1.57
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.004,
+          "phase": 2.1
+        }
+      ]
+    },
+    "chordZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.04,
+          "phase": 1.57
+        }
+      ]
+    }
+  },
+  "observations": [],
+  "stats": {
+    "vertexBudget": 90,
+    "harmonicsCount": 28,
+    "framesAnalyzed": 96,
+    "shotsFused": 2,
+    "anglesCovered": [
+      "side_xy",
+      "top_xz"
+    ]
+  },
+  "sourcePreviewFrames": [],
+  "anatomyAudit": {
+    "status": "PASS",
+    "creatureType": "flying_fish",
+    "headTailReordered": false,
+    "wingPeakNode": "P3",
+    "wingPeakS": 0.3333,
+    "contourAlignedDeg": 0.0,
+    "wingScaleApplied": 1.0,
+    "spineScaleApplied": 1.0,
+    "stiffnessRange": [
+      0.7,
+      0.15
+    ]
+  }
+}

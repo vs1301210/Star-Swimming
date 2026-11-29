@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Swimming — Mar de Estrelas</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="Star Swimming — Oceano estrelado interativo"></canvas>
+
+  <!-- Minimal top-right M3 icon toolbar -->
+  <header class="top-bar" role="toolbar" aria-label="Controles de atmosfera">
+    <button id="btn-sound" class="m3-icon-btn" type="button" title="Som ambiente (M)" aria-label="Alternar som ambiente" aria-pressed="false">
+      <img id="icon-sound" src="/assets/icons/volume_off.svg" alt="" width="22" height="22" />
+    </button>
+    <button id="btn-tune" class="m3-icon-btn" type="button" title="Atmosfera MilkDrop (Tab)" aria-label="Ajustar efeitos MilkDrop" aria-expanded="false">
+      <img src="/assets/icons/tune.svg" alt="" width="22" height="22" />
+    </button>
+    <button id="btn-fullscreen" class="m3-icon-btn" type="button" title="Tela cheia (F)" aria-label="Alternar tela cheia" aria-pressed="false">
+      <img id="icon-fullscreen" src="/assets/icons/fullscreen.svg" alt="" width="22" height="22" />
+    </button>
+  </header>
+
+  <!-- Non-modal M3 dark-tonal side sheet for MilkDrop effects -->
+  <aside id="tune-panel" class="m3-sheet" aria-label="Efeitos MilkDrop" hidden>
+    <div class="sheet-header">
+      <h2 class="sheet-title">Atmosfera MilkDrop</h2>
+      <button id="btn-close-panel" class="m3-icon-btn m3-icon-btn--compact" type="button" aria-label="Fechar painel">
+        <img src="/assets/icons/close.svg" alt="" width="20" height="20" />
+      </button>
+    </div>
+
+    <div class="sheet-section">
+      <label class="slider-row" for="slider-water">
+        <span class="slider-label">Água e Ondas</span>
+        <span id="val-water" class="slider-value">65%</span>
+      </label>
+      <input id="slider-water" class="m3-slider" type="range" min="0" max="100" value="65" />
+
+      <label class="slider-row" for="slider-clouds">
+        <span class="slider-label">Nuvens Luminosas</span>
+        <span id="val-clouds" class="slider-value">75%</span>
+      </label>
+      <input id="slider-clouds" class="m3-slider" type="range" min="0" max="100" value="75" />
+
+      <label class="slider-row" for="slider-oil">
+        <span class="slider-label">Tinta Óleo (Fluido)</span>
+        <span id="val-oil" class="slider-value">80%</span>
+      </label>
+      <input id="slider-oil" class="m3-slider" type="range" min="0" max="100" value="80" />
+    </div>
+
+    <div class="sheet-divider"></div>
+
+    <div class="sheet-section">
+      <span class="section-caption">Céu Procedural</span>
+      <div class="chip-group" role="radiogroup" aria-label="Tema cósmico">
+        <button class="m3-chip is-selected" type="button" data-theme="0" role="radio" aria-checked="true">Jornada</button>
+        <button class="m3-chip" type="button" data-theme="1" role="radio" aria-checked="false">Via Láctea</button>
+        <button class="m3-chip" type="button" data-theme="2" role="radio" aria-checked="false">Nebulosa</button>
+        <button class="m3-chip" type="button" data-theme="3" role="radio" aria-checked="false">Ouro Líquido</button>
+        <button class="m3-chip" type="button" data-theme="4" role="radio" aria-checked="false">Índigo</button>
+      </div>
+    </div>
+
+    <div class="sheet-footer">
+      <span id="fps-readout" class="fps-text">60 fps</span>
+    </div>
+  </aside>
+
+  <!-- Subtle fade-out contemplative control hint -->
+  <div id="controls-hint" class="controls-hint" role="status" aria-live="polite">
+    <div class="hint-keys">
+      <span class="key-pill"><kbd>W</kbd><kbd>A</kbd><kbd>D</kbd> nadar · <kbd>S</kbd> mergulhar fundo</span>
+      <span class="hint-sep" aria-hidden="true">·</span>
+      <span class="key-pill"><kbd>Espaço</kbd> subir, saltar e planar</span>
+      <span class="hint-sep" aria-hidden="true">·</span>
+      <span class="key-pill"><kbd>H</kbd> ocultar guia</span>
+    </div>
+  </div>
+
+  <script type="module" src="js/engine.js?v=6"></script>
+  <script src="/js/history_bridge.js?v=1"></script>
+</body>
+</html>

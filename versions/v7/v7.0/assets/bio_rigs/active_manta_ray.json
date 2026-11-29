@@ -1,0 +1,467 @@
+{
+  "name": "manta_bio_v2",
+  "displayName": "Manta Bio-3D (Nova Skin)",
+  "creatureType": "manta_ray",
+  "symmetry": "bilateral",
+  "symmetryPhase": "in_phase",
+  "source": "https://www.youtube.com/watch?v=XQs3AdFoKC0",
+  "cycleSpeedHz": 0.4,
+  "skinUrl": "/skins/skins/manta_bio_skin.png",
+  "skinUvRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ],
+  "epicycles": [
+    {
+      "k": -1,
+      "amp": 0.58266,
+      "phase": -2.45915
+    },
+    {
+      "k": -3,
+      "amp": 0.20588,
+      "phase": -1.54909
+    },
+    {
+      "k": 1,
+      "amp": 0.16426,
+      "phase": 2.78492
+    },
+    {
+      "k": 2,
+      "amp": 0.10399,
+      "phase": -0.64404
+    },
+    {
+      "k": -2,
+      "amp": 0.09371,
+      "phase": -0.65825
+    },
+    {
+      "k": -4,
+      "amp": 0.07161,
+      "phase": -2.19132
+    },
+    {
+      "k": 3,
+      "amp": 0.06955,
+      "phase": -0.26103
+    },
+    {
+      "k": 4,
+      "amp": 0.0531,
+      "phase": 0.75972
+    },
+    {
+      "k": 5,
+      "amp": 0.04039,
+      "phase": 2.54629
+    },
+    {
+      "k": -9,
+      "amp": 0.03363,
+      "phase": -0.62206
+    },
+    {
+      "k": -7,
+      "amp": 0.03155,
+      "phase": 2.94355
+    },
+    {
+      "k": -8,
+      "amp": 0.02947,
+      "phase": 2.56359
+    },
+    {
+      "k": -6,
+      "amp": 0.02675,
+      "phase": 2.09251
+    },
+    {
+      "k": -5,
+      "amp": 0.02446,
+      "phase": -0.83208
+    },
+    {
+      "k": 10,
+      "amp": 0.02427,
+      "phase": 1.48706
+    },
+    {
+      "k": 7,
+      "amp": 0.01413,
+      "phase": 1.38946
+    },
+    {
+      "k": 9,
+      "amp": 0.0122,
+      "phase": 2.25915
+    },
+    {
+      "k": 11,
+      "amp": 0.00806,
+      "phase": -1.82492
+    }
+  ],
+  "epicyclesZ": [
+    {
+      "k": -1,
+      "amp": 0.08888,
+      "phase": -0.88835
+    },
+    {
+      "k": -3,
+      "amp": 0.02406,
+      "phase": 0.02171
+    },
+    {
+      "k": 1,
+      "amp": 0.02506,
+      "phase": 4.35572
+    },
+    {
+      "k": 2,
+      "amp": 0.01376,
+      "phase": 0.92676
+    },
+    {
+      "k": -2,
+      "amp": 0.0124,
+      "phase": 0.91255
+    },
+    {
+      "k": -4,
+      "amp": 0.00749,
+      "phase": -0.62052
+    },
+    {
+      "k": 3,
+      "amp": 0.00813,
+      "phase": 1.30977
+    },
+    {
+      "k": 4,
+      "amp": 0.00556,
+      "phase": 2.33052
+    },
+    {
+      "k": 5,
+      "amp": 0.00383,
+      "phase": 4.11709
+    },
+    {
+      "k": -9,
+      "amp": 0.00231,
+      "phase": 0.94874
+    }
+  ],
+  "hiddenSideReconstructed": true,
+  "spine": {
+    "nodes": [
+      {
+        "s": 0.0,
+        "len": 0.0,
+        "radius": 0.1358,
+        "thickness": 0.0827,
+        "wingSpan": 0.2107,
+        "stiffness": 0.84
+      },
+      {
+        "s": 0.1111,
+        "len": 0.2944,
+        "radius": 0.1248,
+        "thickness": 0.0731,
+        "wingSpan": 0.4579,
+        "stiffness": 0.798
+      },
+      {
+        "s": 0.2222,
+        "len": 0.2944,
+        "radius": 0.3435,
+        "thickness": 0.1964,
+        "wingSpan": 1.516,
+        "stiffness": 0.72
+      },
+      {
+        "s": 0.3333,
+        "len": 0.2944,
+        "radius": 0.4132,
+        "thickness": 0.2336,
+        "wingSpan": 1.8741,
+        "stiffness": 0.643
+      },
+      {
+        "s": 0.4444,
+        "len": 0.2944,
+        "radius": 0.3619,
+        "thickness": 0.2063,
+        "wingSpan": 1.5118,
+        "stiffness": 0.565
+      },
+      {
+        "s": 0.5556,
+        "len": 0.2944,
+        "radius": 0.2125,
+        "thickness": 0.1236,
+        "wingSpan": 0.7879,
+        "stiffness": 0.487
+      },
+      {
+        "s": 0.6667,
+        "len": 0.2944,
+        "radius": 0.0528,
+        "thickness": 0.0314,
+        "wingSpan": 0.0756,
+        "stiffness": 0.409
+      },
+      {
+        "s": 0.7778,
+        "len": 0.2944,
+        "radius": 0.0325,
+        "thickness": 0.0241,
+        "wingSpan": 0.0472,
+        "stiffness": 0.224
+      },
+      {
+        "s": 0.8889,
+        "len": 0.2944,
+        "radius": 0.0241,
+        "thickness": 0.0179,
+        "wingSpan": 0.0235,
+        "stiffness": 0.161
+      },
+      {
+        "s": 1.0,
+        "len": 0.2944,
+        "radius": 0.016,
+        "thickness": 0.012,
+        "wingSpan": 0.012,
+        "stiffness": 0.1
+      }
+    ],
+    "maxYawRad": 0.22,
+    "maxPitchRad": 0.24,
+    "lateralWaveAmp": 0.025,
+    "lateralWaveFreq": 0.9
+  },
+  "fourierXYZ": {
+    "wingY": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.3152,
+          "phase": -2.01158
+        },
+        {
+          "ks": 1,
+          "kt": -2,
+          "amp": 0.08423,
+          "phase": -0.63567
+        },
+        {
+          "ks": 1,
+          "kt": -3,
+          "amp": 0.08129,
+          "phase": 0.01208
+        },
+        {
+          "ks": 0,
+          "kt": 1,
+          "amp": 0.07468,
+          "phase": 0.3033
+        },
+        {
+          "ks": 1,
+          "kt": 1,
+          "amp": 0.05723,
+          "phase": -1.81434
+        },
+        {
+          "ks": 0,
+          "kt": 2,
+          "amp": 0.02968,
+          "phase": -0.64196
+        },
+        {
+          "ks": 2,
+          "kt": 1,
+          "amp": 0.00184,
+          "phase": -0.74084
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.00159,
+          "phase": -2.41507
+        },
+        {
+          "ks": 2,
+          "kt": -2,
+          "amp": 0.00106,
+          "phase": -0.51441
+        },
+        {
+          "ks": 0,
+          "kt": 4,
+          "amp": 0.00047,
+          "phase": -2.37176
+        },
+        {
+          "ks": 3,
+          "kt": 1,
+          "amp": 0.00015,
+          "phase": -0.01601
+        }
+      ]
+    },
+    "heaveY": {
+      "dc": -0.0,
+      "terms": [
+        {
+          "k": 3,
+          "amp": 0.00565,
+          "phase": 0.99275
+        },
+        {
+          "k": 2,
+          "amp": 0.00531,
+          "phase": 0.71071
+        },
+        {
+          "k": 1,
+          "amp": 0.00418,
+          "phase": 1.99457
+        },
+        {
+          "k": 5,
+          "amp": 0.00365,
+          "phase": 1.51795
+        }
+      ]
+    },
+    "spineX": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.03285,
+          "phase": 0.84752
+        },
+        {
+          "ks": 1,
+          "kt": 1,
+          "amp": 0.02917,
+          "phase": -0.2328
+        },
+        {
+          "ks": 1,
+          "kt": -3,
+          "amp": 0.02147,
+          "phase": -1.11993
+        },
+        {
+          "ks": 1,
+          "kt": 2,
+          "amp": 0.00981,
+          "phase": 3.03295
+        },
+        {
+          "ks": 0,
+          "kt": 1,
+          "amp": 0.00354,
+          "phase": 0.01933
+        },
+        {
+          "ks": 2,
+          "kt": 1,
+          "amp": 0.0005,
+          "phase": 0.49245
+        }
+      ]
+    },
+    "chordZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.045,
+          "phase": 1.57
+        }
+      ]
+    },
+    "depthZ": {
+      "dc": 0.0,
+      "terms": [
+        {
+          "ks": 1,
+          "kt": -1,
+          "amp": 0.03786,
+          "phase": 3.46792
+        },
+        {
+          "ks": 0,
+          "kt": 1,
+          "amp": 0.02728,
+          "phase": 3.65689
+        },
+        {
+          "ks": 1,
+          "kt": 1,
+          "amp": 0.01611,
+          "phase": 0.73897
+        },
+        {
+          "ks": 0,
+          "kt": 2,
+          "amp": 0.00789,
+          "phase": 3.84671
+        },
+        {
+          "ks": 2,
+          "kt": -1,
+          "amp": 0.00034,
+          "phase": 2.59044
+        },
+        {
+          "ks": 2,
+          "kt": 1,
+          "amp": 0.0003,
+          "phase": -0.03371
+        }
+      ]
+    }
+  },
+  "stats": {
+    "vertexBudget": 110,
+    "harmonicsCount": 36,
+    "framesAnalyzed": 155,
+    "shotsFused": 3,
+    "shotsTotal": 3,
+    "anglesCovered": [
+      "front_yz",
+      "oblique_3d",
+      "top_xz"
+    ]
+  },
+  "reconstructedSide": "ventral",
+  "anatomyAudit": {
+    "status": "PASS",
+    "creatureType": "manta_ray",
+    "headTailReordered": false,
+    "wingPeakNode": "P3",
+    "wingPeakS": 0.3333,
+    "contourAlignedDeg": 0.0,
+    "wingScaleApplied": 1.0,
+    "spineScaleApplied": 0.853,
+    "stiffnessRange": [
+      0.84,
+      0.1
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bio-fourier-3d-studio": {
+      "command": "python",
+      "args": [
+        "-u",
+        "c:\\Users\\victo\\OneDrive\\Documents\\VSCODE\\Star Swiming\\tools\\bio_fourier_studio\\mcp_server.py"
+      ]
+    }
+  }
+}

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bio-Fourier 3D Studio — Star Swimming</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top App Bar (M3 Surface Container Low, 56dp) -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <img class="icon-20 icon-primary" src="/icons/auto_fix_high.svg" alt="" width="20" height="20" />
+        <h1 class="app-title">Bio-Fourier 3D Studio</h1>
+        <span class="meta-pill" id="mcp-status">Link Vídeo + MCP OK</span>
+        <a class="meta-pill" href="/compare.html" style="text-decoration:none; color: var(--md-primary); border: 1px solid rgba(158,202,255,0.35);">Comparar Antigo vs Novo</a>
+      </div>
+
+      <nav class="rig-tabs" id="rig-selector" aria-label="Criaturas e rigs salvos"></nav>
+    </header>
+
+    <!-- Full-Bleed Interactive 3D & Fourier Showcase -->
+    <main class="workspace">
+      <section class="stage-pane" aria-label="Visualizador 3D do esqueleto e equações Fourier">
+        <!-- Layer & Camera Toolbar -->
+        <div class="stage-toolbar">
+          <div class="chip-row" role="group" aria-label="Camadas visuais">
+            <button class="m3-chip is-selected" data-layer="skeleton" type="button">
+              <img class="icon-16" src="/icons/visibility.svg" alt="" width="16" height="16" />
+              <span>Esqueleto Argonaut 3D</span>
+            </button>
+            <button class="m3-chip is-selected" data-layer="mesh" type="button">
+              <img class="icon-16" src="/icons/layers.svg" alt="" width="16" height="16" />
+              <span>Malha Equacional</span>
+            </button>
+            <button class="m3-chip is-selected" data-layer="skin" type="button">
+              <span>Skin 2D</span>
+            </button>
+            <button class="m3-chip is-selected" data-layer="hiddenSide" type="button">
+              <span>Lado Oculto IA</span>
+            </button>
+            <button class="m3-chip" data-layer="vectors" type="button">
+              <span>Vetores XYZ</span>
+            </button>
+            <button class="m3-chip is-selected" data-layer="swimPath" type="button">
+              <span>Nado em Curva 3D</span>
+            </button>
+          </div>
+
+          <div class="cam-presets" role="group" aria-label="Ângulos de câmera">
+            <button class="m3-seg is-active" data-cam="iso" type="button">3D</button>
+            <button class="m3-seg" data-cam="top" type="button">Topo XZ</button>
+            <button class="m3-seg" data-cam="side" type="button">Perfil XY</button>
+            <button class="m3-seg" data-cam="front" type="button">Frontal YZ</button>
+            <button id="btn-reset-cam" class="m3-icon-btn" type="button" title="Centralizar câmera">
+              <img class="icon-18" src="/icons/center_focus_strong.svg" alt="" width="18" height="18" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary 3D Canvas -->
+        <div class="canvas-stage">
+          <canvas id="viewport-3d" aria-label="Cena 3D interativa do esqueleto procedural e Fourier"></canvas>
+
+          <!-- Compact Telemetry Overlay -->
+          <div class="telemetry-strip" aria-live="polite">
+            <span id="stat-verts">0 pts</span>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span id="stat-nodes">0 nós 3D</span>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span id="stat-harmonics">12 harmônicos</span>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span id="stat-fps">60 fps</span>
+          </div>
+
+          <!-- Docked Bottom-Left: 3D Fourier Epicycles (XY + Depth Z) -->
+          <div class="epicycle-dock">
+            <div class="dock-card">
+              <div class="dock-header">
+                <span class="dock-label">Fourier 3D (XY + Profundidade Z)</span>
+                <span class="mono-dim" id="epicycle-count">12 círculos</span>
+              </div>
+              <canvas id="epicycle-canvas" width="210" height="170"></canvas>
+            </div>
+          </div>
+
+          <!-- Playback Scrubber Bar -->
+          <div class="playback-bar">
+            <button id="btn-play" class="m3-icon-btn m3-icon-btn--tonal" type="button" title="Reproduzir / Pausar (Espaço)">
+              <img id="icon-play" class="icon-20" src="/icons/pause.svg" alt="" width="20" height="20" />
+            </button>
+            <input id="scrub-phase" class="m3-slider scrub-slider" type="range" min="0" max="1000" value="0" aria-label="Fase do ciclo de animação" />
+            <span class="mono-val" id="phase-readout">t = 0.00</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- M3 Snackbar -->
+    <div id="snackbar" class="m3-snackbar" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

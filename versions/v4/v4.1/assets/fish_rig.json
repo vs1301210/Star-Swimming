@@ -1,0 +1,732 @@
+{
+  "name": "Star_Swimming_Crystal_Flying_Fish",
+  "textureWidth": 128,
+  "textureHeight": 128,
+  "scale": 0.068,
+  "parts": [
+    {
+      "name": "torso_front",
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes": [
+        {
+          "id": "chest_core",
+          "size": [
+            4.4,
+            5.2,
+            8.2
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            1.5
+          ],
+          "uv": [
+            0,
+            0
+          ],
+          "uvSize": [
+            6,
+            6,
+            8
+          ],
+          "layer": "base"
+        },
+        {
+          "id": "chest_belly",
+          "size": [
+            3.4,
+            4.4,
+            7.2
+          ],
+          "offset": [
+            0.0,
+            -0.6,
+            1.4
+          ],
+          "uv": [
+            0,
+            0
+          ],
+          "uvSize": [
+            6,
+            6,
+            8
+          ],
+          "layer": "base"
+        },
+        {
+          "id": "chest_scales_ov",
+          "size": [
+            4.9,
+            5.7,
+            8.6
+          ],
+          "offset": [
+            0.0,
+            0.1,
+            1.5
+          ],
+          "uv": [
+            32,
+            0
+          ],
+          "uvSize": [
+            6,
+            6,
+            8
+          ],
+          "layer": "overlay"
+        },
+        {
+          "id": "dorsal_ridge_f",
+          "size": [
+            0.6,
+            1.8,
+            5.5
+          ],
+          "offset": [
+            0.0,
+            3.2,
+            0.4
+          ],
+          "uv": [
+            64,
+            0
+          ],
+          "uvSize": [
+            2,
+            3,
+            6
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "torso_front",
+      "pivot": [
+        0.0,
+        0.2,
+        5.4
+      ],
+      "boxes": [
+        {
+          "id": "head_core",
+          "size": [
+            4.0,
+            4.6,
+            5.2
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            2.2
+          ],
+          "uv": [
+            0,
+            18
+          ],
+          "uvSize": [
+            5,
+            5,
+            5
+          ],
+          "layer": "base"
+        },
+        {
+          "id": "snout",
+          "size": [
+            2.8,
+            3.0,
+            3.2
+          ],
+          "offset": [
+            0.0,
+            -0.2,
+            5.4
+          ],
+          "uv": [
+            24,
+            18
+          ],
+          "uvSize": [
+            4,
+            4,
+            4
+          ],
+          "layer": "base"
+        },
+        {
+          "id": "head_crest_ov",
+          "size": [
+            4.5,
+            5.1,
+            5.6
+          ],
+          "offset": [
+            0.0,
+            0.15,
+            2.2
+          ],
+          "uv": [
+            44,
+            18
+          ],
+          "uvSize": [
+            5,
+            5,
+            5
+          ],
+          "layer": "overlay"
+        },
+        {
+          "id": "eye_l",
+          "size": [
+            0.7,
+            1.4,
+            1.4
+          ],
+          "offset": [
+            2.05,
+            0.55,
+            2.8
+          ],
+          "uv": [
+            70,
+            18
+          ],
+          "uvSize": [
+            2,
+            2,
+            2
+          ],
+          "layer": "overlay"
+        },
+        {
+          "id": "eye_r",
+          "size": [
+            0.7,
+            1.4,
+            1.4
+          ],
+          "offset": [
+            -2.05,
+            0.55,
+            2.8
+          ],
+          "uv": [
+            70,
+            18
+          ],
+          "uvSize": [
+            2,
+            2,
+            2
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "torso_mid",
+      "parent": "torso_front",
+      "pivot": [
+        0.0,
+        0.0,
+        -2.4
+      ],
+      "boxes": [
+        {
+          "id": "mid_core",
+          "size": [
+            3.6,
+            4.4,
+            6.8
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            -3.2
+          ],
+          "uv": [
+            0,
+            34
+          ],
+          "uvSize": [
+            5,
+            5,
+            7
+          ],
+          "layer": "base"
+        },
+        {
+          "id": "mid_scales_ov",
+          "size": [
+            4.1,
+            4.9,
+            7.2
+          ],
+          "offset": [
+            0.0,
+            0.05,
+            -3.2
+          ],
+          "uv": [
+            28,
+            34
+          ],
+          "uvSize": [
+            5,
+            5,
+            7
+          ],
+          "layer": "overlay"
+        },
+        {
+          "id": "dorsal_fin_main",
+          "size": [
+            0.5,
+            3.6,
+            5.8
+          ],
+          "offset": [
+            0.0,
+            3.5,
+            -3.4
+          ],
+          "uv": [
+            64,
+            10
+          ],
+          "uvSize": [
+            1,
+            4,
+            6
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "torso_back",
+      "parent": "torso_mid",
+      "pivot": [
+        0.0,
+        0.0,
+        -6.4
+      ],
+      "boxes": [
+        {
+          "id": "back_core",
+          "size": [
+            2.4,
+            3.1,
+            5.8
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            -2.7
+          ],
+          "uv": [
+            0,
+            50
+          ],
+          "uvSize": [
+            4,
+            4,
+            6
+          ],
+          "layer": "base"
+        },
+        {
+          "id": "back_ov",
+          "size": [
+            2.8,
+            3.5,
+            6.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            -2.7
+          ],
+          "uv": [
+            24,
+            50
+          ],
+          "uvSize": [
+            4,
+            4,
+            6
+          ],
+          "layer": "overlay"
+        },
+        {
+          "id": "anal_fin",
+          "size": [
+            0.4,
+            2.2,
+            4.0
+          ],
+          "offset": [
+            0.0,
+            -2.3,
+            -2.4
+          ],
+          "uv": [
+            64,
+            26
+          ],
+          "uvSize": [
+            1,
+            3,
+            5
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "tail_base",
+      "parent": "torso_back",
+      "pivot": [
+        0.0,
+        0.0,
+        -5.4
+      ],
+      "boxes": [
+        {
+          "id": "peduncle",
+          "size": [
+            1.5,
+            2.0,
+            4.2
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            -1.9
+          ],
+          "uv": [
+            0,
+            64
+          ],
+          "uvSize": [
+            3,
+            3,
+            4
+          ],
+          "layer": "base"
+        }
+      ]
+    },
+    {
+      "name": "tail_fin",
+      "parent": "tail_base",
+      "pivot": [
+        0.0,
+        0.0,
+        -3.8
+      ],
+      "boxes": [
+        {
+          "id": "tail_upper_lobe",
+          "size": [
+            0.45,
+            5.8,
+            6.4
+          ],
+          "offset": [
+            0.0,
+            2.3,
+            -3.0
+          ],
+          "rot": [
+            0.42,
+            0.0,
+            0.0
+          ],
+          "uv": [
+            84,
+            0
+          ],
+          "uvSize": [
+            1,
+            8,
+            8
+          ],
+          "layer": "overlay"
+        },
+        {
+          "id": "tail_lower_lobe",
+          "size": [
+            0.45,
+            7.6,
+            7.6
+          ],
+          "offset": [
+            0.0,
+            -3.0,
+            -3.4
+          ],
+          "rot": [
+            -0.46,
+            0.0,
+            0.0
+          ],
+          "uv": [
+            84,
+            20
+          ],
+          "uvSize": [
+            1,
+            9,
+            9
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_left_inner",
+      "parent": "torso_front",
+      "pivot": [
+        2.1,
+        0.2,
+        3.0
+      ],
+      "boxes": [
+        {
+          "id": "wl_in",
+          "size": [
+            10.5,
+            0.45,
+            6.6
+          ],
+          "offset": [
+            5.2,
+            0.0,
+            -1.8
+          ],
+          "rot": [
+            0.0,
+            -0.18,
+            0.0
+          ],
+          "uv": [
+            0,
+            80
+          ],
+          "uvSize": [
+            14,
+            1,
+            8
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_left_outer",
+      "parent": "wing_left_inner",
+      "pivot": [
+        10.2,
+        0.0,
+        -2.5
+      ],
+      "boxes": [
+        {
+          "id": "wl_out",
+          "size": [
+            10.2,
+            0.35,
+            4.8
+          ],
+          "offset": [
+            4.9,
+            0.0,
+            -1.4
+          ],
+          "rot": [
+            0.0,
+            -0.26,
+            0.0
+          ],
+          "uv": [
+            0,
+            96
+          ],
+          "uvSize": [
+            14,
+            1,
+            6
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_right_inner",
+      "parent": "torso_front",
+      "pivot": [
+        -2.1,
+        0.2,
+        3.0
+      ],
+      "boxes": [
+        {
+          "id": "wr_in",
+          "size": [
+            10.5,
+            0.45,
+            6.6
+          ],
+          "offset": [
+            -5.2,
+            0.0,
+            -1.8
+          ],
+          "rot": [
+            0.0,
+            0.18,
+            0.0
+          ],
+          "uv": [
+            48,
+            80
+          ],
+          "uvSize": [
+            14,
+            1,
+            8
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "wing_right_outer",
+      "parent": "wing_right_inner",
+      "pivot": [
+        -10.2,
+        0.0,
+        -2.5
+      ],
+      "boxes": [
+        {
+          "id": "wr_out",
+          "size": [
+            10.2,
+            0.35,
+            4.8
+          ],
+          "offset": [
+            -4.9,
+            0.0,
+            -1.4
+          ],
+          "rot": [
+            0.0,
+            0.26,
+            0.0
+          ],
+          "uv": [
+            48,
+            96
+          ],
+          "uvSize": [
+            14,
+            1,
+            6
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "pelvic_left",
+      "parent": "torso_mid",
+      "pivot": [
+        1.6,
+        -1.5,
+        -3.5
+      ],
+      "boxes": [
+        {
+          "id": "pl_fin",
+          "size": [
+            6.8,
+            0.35,
+            4.0
+          ],
+          "offset": [
+            3.3,
+            0.0,
+            -1.2
+          ],
+          "rot": [
+            0.0,
+            -0.28,
+            -0.14
+          ],
+          "uv": [
+            0,
+            110
+          ],
+          "uvSize": [
+            10,
+            1,
+            5
+          ],
+          "layer": "overlay"
+        }
+      ]
+    },
+    {
+      "name": "pelvic_right",
+      "parent": "torso_mid",
+      "pivot": [
+        -1.6,
+        -1.5,
+        -3.5
+      ],
+      "boxes": [
+        {
+          "id": "pr_fin",
+          "size": [
+            6.8,
+            0.35,
+            4.0
+          ],
+          "offset": [
+            -3.3,
+            0.0,
+            -1.2
+          ],
+          "rot": [
+            0.0,
+            0.28,
+            0.14
+          ],
+          "uv": [
+            36,
+            110
+          ],
+          "uvSize": [
+            10,
+            1,
+            5
+          ],
+          "layer": "overlay"
+        }
+      ]
+    }
+  ]
+}
