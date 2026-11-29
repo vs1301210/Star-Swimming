@@ -22,3 +22,7 @@ tools/bio_fourier_studio/.cache/
 Thumbs.db
 desktop.ini
 *.log
+
+# Rust native build artifacts (target/ is regenerated via cargo build --release)
+native/target/
+
