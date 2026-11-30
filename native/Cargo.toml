@@ -1,12 +1,16 @@
 [package]
 name = "star_swimming"
-version = "8.0.0"
+version = "8.2.0"
 edition = "2021"
 description = "Star Swimming — Mar de Estrelas (Porte Nativo Rust + OpenGL 3.3 Core para 60 FPS em hardware integrado / Celeron 4 GB)"
 
 [[bin]]
 name = "StarSwimming"
 path = "src/main.rs"
+
+[[bin]]
+name = "MantaLab"
+path = "src/manta_lab.rs"
 
 [dependencies]
 winit = "0.30"
@@ -18,6 +22,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = "0.15"
+gilrs = "0.11"
 
 [profile.release]
 opt-level = 3

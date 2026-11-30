@@ -1,4 +1,16 @@
 #version 330 core
+// TIER_DEFINE_INJECTED_HERE
+
+#if defined(TIER_LOW)
+  #define MAX_WAVES 5
+  #define MAX_PULSES 6
+#elif defined(TIER_HIGH)
+  #define MAX_WAVES 8
+  #define MAX_PULSES 12
+#else
+  #define MAX_WAVES 6
+  #define MAX_PULSES 10
+#endif
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -21,8 +33,11 @@ uniform float uWaveWorldSize;
 uniform float uWaterStrength;
 uniform int uThemeMode;
 uniform int uActiveSplashes;
-uniform vec4 uSplashEvents[4];
 
+uniform vec4 uWaveParams[8];
+uniform vec4 uWavePhases[2];
+uniform vec4 uWind;
+uniform vec4 uSplashEvents[16];
 
 float seabedHeight(vec2 xz, out float oasis) {
   float m1 = sin(xz.x * 0.052 + 0.4) * cos(xz.y * 0.048 - 0.3);
@@ -34,7 +49,6 @@ float seabedHeight(vec2 xz, out float oasis) {
   return mix(-26.0, -11.5, oasis) + ripple;
 }
 
-// Physical Pandora-style bioluminescent ambient glow field on sandy oases (used for sand bounce, water scatter & fish belly reflection!)
 vec3 oasisBiolumField(vec2 xz, float oasis, float time) {
   if (oasis < 0.08) return vec3(0.0);
   float c1 = sin(xz.x * 0.22 + sin(xz.y * 0.17) * 1.6 + time * 0.35) * 0.5 + 0.5;
@@ -53,24 +67,19 @@ vec3 oasisBiolumField(vec2 xz, float oasis, float time) {
   return col * (0.28 + 0.72 * patchGlow) * smoothstep(0.08, 0.75, oasis) * pulse;
 }
 
-
 float gyroidNoise(vec3 p) {
   return dot(sin(p), cos(p.yzx));
 }
 
-float smoothFbm3D(vec3 p) {
-  float v = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 4; i++) {
-    v += a * gyroidNoise(p);
-    p = mat3(
-      0.80, -0.48,  0.36,
-      0.60,  0.64, -0.48,
-      0.00,  0.60,  0.80
-    ) * (p * 1.92) + vec3(1.7, -2.3, 1.1);
-    a *= 0.48;
-  }
-  return v * 0.34 + 0.5;
+float fastFbm3D(vec3 p) {
+  float v = 0.58 * gyroidNoise(p);
+  p = mat3(
+    0.80, -0.48,  0.36,
+    0.60,  0.64, -0.48,
+    0.00,  0.60,  0.80
+  ) * (p * 1.92) + vec3(1.7, -2.3, 1.1);
+  v += 0.30 * gyroidNoise(p);
+  return v * 0.38 + 0.5;
 }
 
 vec4 getBiomeWeights(vec2 worldXZ) {
@@ -84,7 +93,6 @@ vec4 getBiomeWeights(vec2 worldXZ) {
   return w / (w.x + w.y + w.z + w.w);
 }
 
-// 1-tap lookup into the LIVE hybrid MilkDrop Equirectangular Sky Dome (upper hemisphere [-0.04..PI/2])
 vec3 sampleSkyMap(sampler2D skyTex, vec3 dir) {
   vec3 d = normalize(dir);
   float az = atan(d.z, d.x);
@@ -93,45 +101,42 @@ vec3 sampleSkyMap(sampler2D skyTex, vec3 dir) {
   return texture(skyTex, uv).rgb;
 }
 
-
-float oceanLiquidHeight(vec2 xz, float t, float detailWeight) {
-  vec2 warp = vec2(
-    sin(xz.y * 0.17 + t * 0.55) * 1.45 + cos(xz.x * 0.11 - xz.y * 0.13 + t * 0.42) * 1.10,
-    cos(xz.x * 0.16 - t * 0.48) * 1.45 + sin(xz.x * 0.12 + xz.y * 0.14 - t * 0.38) * 1.10
-  );
-  vec2 p = xz + warp;
-
-  float h = 0.0;
-  h += (sin(p.x * 0.24 + t * 0.85) * cos(p.y * 0.21 - t * 0.68)) * 0.52;
-  vec2 p1 = mat2(0.80, -0.60, 0.60, 0.80) * p;
-  h += (sin(p1.x * 0.41 - t * 1.12) * cos(p1.y * 0.37 + t * 0.94)) * 0.34;
-
-  vec2 p2 = mat2(0.54, 0.84, -0.84, 0.54) * (p + warp * 0.45);
-  float midW = 0.25 + 0.75 * detailWeight;
-  h += (sin(p2.x * 0.78 + t * 1.48) * cos(p2.y * 0.72 - t * 1.28)) * 0.17 * midW;
-
-  if (detailWeight > 0.02) {
-    vec2 p3 = mat2(-0.72, 0.69, -0.69, -0.72) * p;
-    h += (sin(p3.x * 1.55 - t * 1.95) * cos(p3.y * 1.48 + t * 1.72)) * 0.075 * detailWeight;
-    h += (sin(p.x * 2.55 + p.y * 1.85 + t * 2.35) * cos(p.y * 2.35 - p.x * 1.45 - t * 2.05)) * 0.032 * detailWeight * detailWeight;
-  }
-  return h;
+float getWavePhase(int idx) {
+  int v = idx >> 2;
+  int c = idx & 3;
+  vec4 p = (v == 0) ? uWavePhases[0] : uWavePhases[1];
+  if (c == 0) return p.x;
+  if (c == 1) return p.y;
+  if (c == 2) return p.z;
+  return p.w;
 }
 
-vec3 getWaterNormalSinglePass(vec2 xz, float dist, out float pdeEnergy) {
+// Analytical directional asymmetric trochoidal ocean ceiling normal (ZERO pow(), 100% synced with 3D surface!)
+vec3 evalCeilingWaterNormal(vec2 xz, float dist, out float pdeEnergy) {
   float t = uTime;
-  float detailWeight = 1.0 / (1.0 + dist * 0.022 + dist * dist * 0.00028);
-  float atten = 1.0 / (1.0 + dist * 0.0042 + dist * dist * 0.000010);
-  float amp = (0.048 + 0.115 * uWaterStrength) * atten;
-
-  float eps = 0.24 + dist * 0.0055;
-  float hL = oceanLiquidHeight(xz - vec2(eps, 0.0), t, detailWeight);
-  float hR = oceanLiquidHeight(xz + vec2(eps, 0.0), t, detailWeight);
-  float hD = oceanLiquidHeight(xz - vec2(0.0, eps), t, detailWeight);
-  float hU = oceanLiquidHeight(xz + vec2(0.0, eps), t, detailWeight);
-  vec2 slope = vec2(hR - hL, hU - hD) / (2.0 * eps) * amp * 2.35;
-
+  float atten = 1.0 / (1.0 + dist * 0.004 + dist * dist * 0.000012);
+  vec2 slope = vec2(0.0);
   pdeEnergy = 0.0;
+  float steep = uWind.w;
+  float skew = 0.34 * steep;
+  float sharpW = 0.85 * steep;
+
+  if (uWind.z > 0.001) {
+    for (int i = 0; i < MAX_WAVES; i++) {
+      vec4 wp = uWaveParams[i];
+      float amp = wp.w;
+      if (amp < 1e-4) continue;
+      float lod = (i >= 4) ? (1.0 - smoothstep(18.0, 65.0, dist)) : 1.0;
+      if (lod <= 0.005) continue;
+      float th0 = dot(wp.xy, xz) - wp.z * t + getWavePhase(i);
+      float th = th0 + skew * sin(th0);
+      float dth_dth0 = 1.0 + skew * cos(th0);
+      float peak = sin(th) * 0.5 + 0.5;
+      float dSharp_dSt = 1.0 + sharpW * (2.0 * peak - 1.0);
+      slope += wp.xy * (amp * lod * atten * dSharp_dSt * cos(th) * dth_dth0);
+    }
+  }
+
   vec2 wUv = (xz - uFishPos.xz) / uWaveWorldSize + 0.5;
   float wRad = length(wUv - vec2(0.5));
   if (wRad < 0.46) {
@@ -140,31 +145,36 @@ vec3 getWaterNormalSinglePass(vec2 xz, float dist, out float pdeEnergy) {
     float activeGate = smoothstep(0.02, 0.14, rawE) * mask;
     if (activeGate > 0.001) {
       float pe = 2.0 / 256.0;
-      float pL = (texture(uWaveTex, wUv - vec2(pe, 0.0)).r - 0.5) * 2.0;
+      float p0 = (texture(uWaveTex, wUv).r - 0.5) * 2.0;
       float pR = (texture(uWaveTex, wUv + vec2(pe, 0.0)).r - 0.5) * 2.0;
-      float pD = (texture(uWaveTex, wUv - vec2(0.0, pe)).r - 0.5) * 2.0;
       float pU = (texture(uWaveTex, wUv + vec2(0.0, pe)).r - 0.5) * 2.0;
       pdeEnergy = rawE * activeGate;
-      slope += vec2(pR - pL, pU - pD) * 1.45 * activeGate;
+      slope += vec2(pR - p0, pU - p0) * 2.2 * activeGate;
     }
   }
 
   if (uActiveSplashes > 0) {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < MAX_PULSES; i++) {
       vec4 ev = uSplashEvents[i];
       float energy = abs(ev.w);
       if (energy < 0.05) continue;
-      float age = uTime - ev.z;
+      float age = t - ev.z;
       if (age < 0.0 || age > 5.5) continue;
 
       vec2 rel = xz - ev.xy;
-      float d = length(rel);
-      float ringR = 0.30 + age * (3.6 + energy * 1.45);
+      float d2 = dot(rel, rel);
+      float ringSpeed = 3.8 + energy * 1.45;
+      float maxR = 2.4 + age * ringSpeed + 4.0;
+      if (d2 > maxR * maxR) continue;
+
+      float d = sqrt(d2);
+      vec2 radDir = rel / max(d, 0.03);
+      float eClamp = min(energy, 3.2);
+      float ringR = 0.35 + age * ringSpeed;
       float ringDist = d - ringR;
-      float env = exp(-ringDist * ringDist / (0.75 + age * 0.72 + energy * 0.25)) * exp(-age * 0.58) * min(energy, 3.2);
-      if (env > 0.001) {
-        float wave = cos(ringDist * 3.2 - age * 5.2) * env * 0.42;
-        slope += (rel / max(d, 0.04)) * wave;
+      float env = exp(-(ringDist * ringDist) / (0.75 + age * 0.72 + eClamp * 0.25)) * exp(-age * 0.58) * eClamp;
+      if (env > 0.002) {
+        slope += radDir * (-sin(ringDist * 3.1 - age * 5.4) * env * 0.45);
         pdeEnergy += env * 0.38;
       }
     }
@@ -172,7 +182,6 @@ vec3 getWaterNormalSinglePass(vec2 xz, float dist, out float pdeEnergy) {
 
   return normalize(vec3(-slope.x, 1.0, -slope.y));
 }
-
 
 void main() {
   vec2 ndc = vUv * 2.0 - 1.0;
@@ -199,7 +208,7 @@ void main() {
     if (ceilFade > 0.002) {
       vec2 hitXZ = uCamPos.xz + rd.xz * min(t, 240.0);
       float pdeEnergy = 0.0;
-      vec3 N = getWaterNormalSinglePass(hitXZ, t, pdeEnergy);
+      vec3 N = evalCeilingWaterNormal(hitXZ, t, pdeEnergy);
       vec3 Ndown = -N;
 
       vec3 refr = refract(rd, Ndown, 1.333);
@@ -237,15 +246,15 @@ void main() {
     float prevT = tStart;
     float span = tEnd - tStart;
 
-    for (int i = 1; i <= 18; i++) {
-      float frac = float(i) / 18.0;
-      float tc = tStart + span * pow(frac, 1.35);
+    for (int i = 1; i <= 12; i++) {
+      float frac = float(i) / 12.0;
+      float tc = tStart + span * pow(frac, 1.45);
       vec3 pc = uCamPos + rd * tc;
       float oTmp = 0.0;
       float fh = seabedHeight(pc.xz, oTmp);
       if (pc.y <= fh) {
         float lo = prevT, hi = tc;
-        for (int r = 0; r < 3; r++) {
+        for (int r = 0; r < 2; r++) {
           float mid = 0.5 * (lo + hi);
           vec3 pm = uCamPos + rd * mid;
           float fm = seabedHeight(pm.xz, oTmp);
@@ -263,17 +272,18 @@ void main() {
       vec3 pHit = uCamPos + rd * tHit;
       vec2 fXZ = pHit.xz;
       float oDummy = 0.0;
-      float hX = seabedHeight(fXZ + vec2(0.55, 0.0), oDummy) - seabedHeight(fXZ - vec2(0.55, 0.0), oDummy);
-      float hZ = seabedHeight(fXZ + vec2(0.0, 0.55), oDummy) - seabedHeight(fXZ - vec2(0.0, 0.55), oDummy);
-      vec3 Nfloor = normalize(vec3(-hX, 1.10, -hZ));
+      float h0 = seabedHeight(fXZ, oDummy);
+      float hX = seabedHeight(fXZ + vec2(0.55, 0.0), oDummy) - h0;
+      float hZ = seabedHeight(fXZ + vec2(0.0, 0.55), oDummy) - h0;
+      vec3 Nfloor = normalize(vec3(-hX, 0.55, -hZ));
 
       vec3 Lmoon = normalize(vec3(0.24, 0.93, 0.26));
       float ndl = max(dot(Nfloor, Lmoon), 0.0) * 0.72 + 0.28;
 
       float sandRipple = sin(fXZ.x * 1.9 + sin(fXZ.y * 0.75) * 2.2) * 0.5 + 0.5;
-      float grain = smoothFbm3D(vec3(fXZ * 0.30, 0.3));
-      float c1 = smoothFbm3D(vec3(fXZ * 0.44 + vec2(uTime * 0.07, -uTime * 0.05), uTime * 0.32));
-      float c2 = smoothFbm3D(vec3(fXZ * 0.68 - vec2(uTime * 0.05, uTime * 0.08), -uTime * 0.26));
+      float grain = fastFbm3D(vec3(fXZ * 0.30, 0.3));
+      float c1 = fastFbm3D(vec3(fXZ * 0.44 + vec2(uTime * 0.07, -uTime * 0.05), uTime * 0.32));
+      float c2 = fastFbm3D(vec3(fXZ * 0.68 - vec2(uTime * 0.05, uTime * 0.08), -uTime * 0.26));
       float caustNet = pow(smoothstep(0.48, 0.90, c1 * c2 * 1.68), 2.1);
 
       vec3 abyssBed    = mix(vec3(0.005, 0.015, 0.030), vec3(0.014, 0.036, 0.058), grain);
@@ -283,12 +293,16 @@ void main() {
       vec3 caustCol = mix(vec3(0.05, 0.30, 0.42), vec3(0.16, 0.42, 0.42), hitOasis);
       bedCol += caustCol * caustNet * (0.45 + 1.05 * hitOasis) * (0.80 + 0.35 * biome.x);
 
-      vec3 oasisGlow = oasisBiolumField(fXZ, hitOasis, uTime);
-      float bioDust = smoothFbm3D(vec3(fXZ * 1.45, uTime * 0.10));
-      float bioSpark = pow(smoothstep(0.60, 0.92, bioDust), 2.4) * smoothstep(0.24, 0.85, hitOasis);
-      float sandFres = pow(1.0 - clamp(dot(Nfloor, -rd), 0.0, 1.0), 2.5);
-      bedCol += oasisGlow * (0.16 + 0.28 * sandFres + 0.22 * sandRipple) * (0.45 + 0.55 * ndl);
-      bedCol += oasisGlow * bioSpark * 0.75;
+      if (hitOasis > 0.10) {
+        vec3 oasisGlow = oasisBiolumField(fXZ, hitOasis, uTime);
+        float sandFres = pow(1.0 - clamp(dot(Nfloor, -rd), 0.0, 1.0), 2.5);
+        bedCol += oasisGlow * (0.16 + 0.28 * sandFres + 0.22 * sandRipple) * (0.45 + 0.55 * ndl);
+        if (hitOasis > 0.24) {
+          float bioDust = fastFbm3D(vec3(fXZ * 1.45, uTime * 0.10));
+          float bioSpark = pow(smoothstep(0.60, 0.92, bioDust), 2.4) * smoothstep(0.24, 0.85, hitOasis);
+          bedCol += oasisGlow * bioSpark * 0.75;
+        }
+      }
 
       float distAtten = exp(-tHit * (0.034 - 0.008 * hitOasis)) * smoothstep(92.0, 62.0, tHit);
       col = mix(baseWater, bedCol, clamp(distAtten, 0.0, 1.0));
@@ -298,7 +312,6 @@ void main() {
     }
   }
 
-  // Smooth bilinear volumetric god-rays + Pandora scatter from 0.5x / 1.0x pass!
   col += texture(uVolTex, vUv).rgb;
 
   col = (col * (2.51 * col + 0.02)) / (col * (2.43 * col + 0.59) + 0.14);
