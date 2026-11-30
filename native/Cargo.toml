@@ -12,6 +12,11 @@ path = "src/main.rs"
 name = "MantaLab"
 path = "src/manta_lab.rs"
 
+[features]
+default = []
+# Embeds all shaders, rigs, and PNG skins directly inside StarSwimming.exe for 1-file portability
+portable = []
+
 [dependencies]
 winit = "0.30"
 glutin = "0.32"

@@ -136,9 +136,15 @@ pub fn locate_dir(sub_candidates: &[&str]) -> PathBuf {
     PathBuf::from(sub_candidates[0])
 }
 
+#[allow(dead_code)]
 pub fn load_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let txt = fs::read_to_string(path).map_err(|e| format!("Failed reading {}: {e}", path.display()))?;
-    serde_json::from_str(&txt).map_err(|e| format!("Failed parsing {}: {e}", path.display()))
+    load_json_str(&txt, &path.display().to_string())
+}
+
+#[allow(dead_code)]
+pub fn load_json_str<T: for<'de> Deserialize<'de>>(txt: &str, label: &str) -> Result<T, String> {
+    serde_json::from_str(txt).map_err(|e| format!("Failed parsing {label}: {e}"))
 }
 
 pub fn pack_splash_fourier(entry: &SplashSeries) -> Vec<f32> {
@@ -169,9 +175,16 @@ pub fn pack_bio_series(series: Option<&BioHarmonicSeries>, count: usize) -> Vec<
     out
 }
 
+#[allow(dead_code)]
 pub unsafe fn load_smooth_png_texture(gl: &glow::Context, path: &Path) -> Result<glow::Texture, String> {
-    let img = image::open(path)
-        .map_err(|e| format!("Failed opening PNG {}: {e}", path.display()))?
+    let bytes = fs::read(path).map_err(|e| format!("Failed opening PNG {}: {e}", path.display()))?;
+    load_smooth_png_bytes(gl, &bytes, &path.display().to_string())
+}
+
+#[allow(dead_code)]
+pub unsafe fn load_smooth_png_bytes(gl: &glow::Context, bytes: &[u8], label: &str) -> Result<glow::Texture, String> {
+    let img = image::load_from_memory(bytes)
+        .map_err(|e| format!("Failed decoding PNG {label}: {e}"))?
         .to_rgba8();
     let (w, h) = img.dimensions();
     let raw = img.into_raw();

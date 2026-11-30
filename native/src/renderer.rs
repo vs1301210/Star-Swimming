@@ -105,28 +105,56 @@ unsafe fn destroy_rt(gl: &glow::Context, rt: RenderTarget) {
     gl.delete_texture(rt.tex);
 }
 
-unsafe fn compile_program_files(
+#[cfg(feature = "portable")]
+mod embedded {
+    pub const FISH_RIG_JSON: &str = include_str!("../../assets/fish_rig.json");
+    pub const MANTA_RIG_JSON: &str = include_str!("../../assets/bio_rigs/active_manta_ray.json");
+    pub const JELLY_RIG_JSON: &str = include_str!("../../assets/bio_rigs/active_jellyfish.json");
+
+    pub const FISH_SKIN_PNG: &[u8] = include_bytes!("../../assets/fish_skin.png");
+    pub const GARDEN_SKIN_PNG: &[u8] = include_bytes!("../../assets/garden_skin.png");
+    pub const MANTA_SKIN_PNG: &[u8] = include_bytes!("../../assets/skins/manta_bio_skin.png");
+    pub const JELLY_SKIN_PNG: &[u8] = include_bytes!("../../assets/skins/moon_jelly_bio_skin.png");
+
+    pub const SH_FULLSCREEN_VERT: &str = include_str!("../shaders/fullscreen.vert");
+    pub const SH_WAVE_SIM_FRAG: &str = include_str!("../shaders/wave_sim.frag");
+    pub const SH_OIL_WARP_FRAG: &str = include_str!("../shaders/oil_warp.frag");
+    pub const SH_SKY_DOME_FRAG: &str = include_str!("../shaders/sky_dome.frag");
+    pub const SH_VOL_HALF_FRAG: &str = include_str!("../shaders/volumetric_half.frag");
+    pub const SH_WORLD_SURF_FRAG: &str = include_str!("../shaders/world_surface.frag");
+    pub const SH_WORLD_UNDER_FRAG: &str = include_str!("../shaders/world_underwater.frag");
+    pub const SH_SKIN_FISH_VERT: &str = include_str!("../shaders/skin_fish.vert");
+    pub const SH_SKIN_FISH_FRAG: &str = include_str!("../shaders/skin_fish.frag");
+    pub const SH_KELP_VERT: &str = include_str!("../shaders/kelp.vert");
+    pub const SH_KELP_FRAG: &str = include_str!("../shaders/kelp.frag");
+    pub const SH_LIFE_VERT: &str = include_str!("../shaders/life.vert");
+    pub const SH_LIFE_FRAG: &str = include_str!("../shaders/life.frag");
+    pub const SH_PARTICLE_VERT: &str = include_str!("../shaders/particle.vert");
+    pub const SH_PARTICLE_FRAG: &str = include_str!("../shaders/particle.frag");
+}
+
+unsafe fn compile_program_sources(
     gl: &glow::Context,
-    vpath: &Path,
-    fpath: &Path,
+    vname: &str,
+    vsrc: &str,
+    fname: &str,
+    fsrc_raw: &str,
     tier_define: &str,
 ) -> Result<glow::Program, String> {
-    let vsrc = fs::read_to_string(vpath).map_err(|e| format!("read {}: {e}", vpath.display()))?;
-    let fsrc_raw = fs::read_to_string(fpath).map_err(|e| format!("read {}: {e}", fpath.display()))?;
     // Inject hardware scalability #define TIER_LOW / TIER_MID / TIER_HIGH at shader compile time for Intel loop unrolling!
     let fsrc = if fsrc_raw.contains("// TIER_DEFINE_INJECTED_HERE") {
         fsrc_raw.replace("// TIER_DEFINE_INJECTED_HERE", tier_define.trim_end())
     } else {
-        fsrc_raw
+        fsrc_raw.to_string()
     };
 
     let vs = gl.create_shader(glow::VERTEX_SHADER).map_err(|e| e.to_string())?;
-    gl.shader_source(vs, &vsrc);
+    gl.shader_source(vs, vsrc);
     gl.compile_shader(vs);
     if !gl.get_shader_compile_status(vs) {
         let log = gl.get_shader_info_log(vs);
         gl.delete_shader(vs);
-        return Err(format!("VERT {}: {log}", vpath.display()));
+        return Err(format!("VERT {vname}: {log}"));
     }
 
     let fs_sh = gl.create_shader(glow::FRAGMENT_SHADER).map_err(|e| e.to_string())?;
@@ -136,7 +164,7 @@ unsafe fn compile_program_files(
         let log = gl.get_shader_info_log(fs_sh);
         gl.delete_shader(vs);
         gl.delete_shader(fs_sh);
-        return Err(format!("FRAG {}: {log}", fpath.display()));
+        return Err(format!("FRAG {fname}: {log}"));
     }
 
     let prog = gl.create_program().map_err(|e| e.to_string())?;
@@ -148,9 +176,21 @@ unsafe fn compile_program_files(
     if !gl.get_program_link_status(prog) {
         let log = gl.get_program_info_log(prog);
         gl.delete_program(prog);
-        return Err(format!("LINK {}+{}: {log}", vpath.display(), fpath.display()));
+        return Err(format!("LINK {vname}+{fname}: {log}"));
     }
     Ok(prog)
+}
+
+#[cfg(not(feature = "portable"))]
+unsafe fn compile_program_files(
+    gl: &glow::Context,
+    vpath: &Path,
+    fpath: &Path,
+    tier_define: &str,
+) -> Result<glow::Program, String> {
+    let vsrc = fs::read_to_string(vpath).map_err(|e| format!("read {}: {e}", vpath.display()))?;
+    let fsrc_raw = fs::read_to_string(fpath).map_err(|e| format!("read {}: {e}", fpath.display()))?;
+    compile_program_sources(gl, &vpath.display().to_string(), &vsrc, &fpath.display().to_string(), &fsrc_raw, tier_define)
 }
 
 pub struct Settings {
@@ -257,28 +297,59 @@ impl Renderer {
         gl.enable(glow::PROGRAM_POINT_SIZE);
         let hw = HardwareProfile::detect(gl);
 
-        let rig_json: FishRigJson = load_json(&assets_dir.join("fish_rig.json"))?;
-        let manta_json: BioRigJson = load_json(&assets_dir.join("bio_rigs").join("active_manta_ray.json"))?;
-        let jelly_json: BioRigJson = load_json(&assets_dir.join("bio_rigs").join("active_jellyfish.json"))?;
-
-        let fish_skin = load_smooth_png_texture(gl, &assets_dir.join("fish_skin.png"))?;
-        let garden_skin = load_smooth_png_texture(gl, &assets_dir.join("garden_skin.png"))?;
-        let manta_skin = load_smooth_png_texture(gl, &assets_dir.join("skins").join("manta_bio_skin.png"))?;
-        let jelly_skin = load_smooth_png_texture(gl, &assets_dir.join("skins").join("moon_jelly_bio_skin.png"))?;
+        #[cfg(feature = "portable")]
+        let (rig_json, manta_json, jelly_json, fish_skin, garden_skin, manta_skin, jelly_skin) = {
+            let rig_json: FishRigJson = crate::assets::load_json_str(embedded::FISH_RIG_JSON, "fish_rig.json")?;
+            let manta_json: BioRigJson = crate::assets::load_json_str(embedded::MANTA_RIG_JSON, "active_manta_ray.json")?;
+            let jelly_json: BioRigJson = crate::assets::load_json_str(embedded::JELLY_RIG_JSON, "active_jellyfish.json")?;
+            let fish_skin = crate::assets::load_smooth_png_bytes(gl, embedded::FISH_SKIN_PNG, "fish_skin.png")?;
+            let garden_skin = crate::assets::load_smooth_png_bytes(gl, embedded::GARDEN_SKIN_PNG, "garden_skin.png")?;
+            let manta_skin = crate::assets::load_smooth_png_bytes(gl, embedded::MANTA_SKIN_PNG, "manta_bio_skin.png")?;
+            let jelly_skin = crate::assets::load_smooth_png_bytes(gl, embedded::JELLY_SKIN_PNG, "moon_jelly_bio_skin.png")?;
+            (rig_json, manta_json, jelly_json, fish_skin, garden_skin, manta_skin, jelly_skin)
+        };
+        #[cfg(not(feature = "portable"))]
+        let (rig_json, manta_json, jelly_json, fish_skin, garden_skin, manta_skin, jelly_skin) = {
+            let rig_json: FishRigJson = load_json(&assets_dir.join("fish_rig.json"))?;
+            let manta_json: BioRigJson = load_json(&assets_dir.join("bio_rigs").join("active_manta_ray.json"))?;
+            let jelly_json: BioRigJson = load_json(&assets_dir.join("bio_rigs").join("active_jellyfish.json"))?;
+            let fish_skin = load_smooth_png_texture(gl, &assets_dir.join("fish_skin.png"))?;
+            let garden_skin = load_smooth_png_texture(gl, &assets_dir.join("garden_skin.png"))?;
+            let manta_skin = load_smooth_png_texture(gl, &assets_dir.join("skins").join("manta_bio_skin.png"))?;
+            let jelly_skin = load_smooth_png_texture(gl, &assets_dir.join("skins").join("moon_jelly_bio_skin.png"))?;
+            (rig_json, manta_json, jelly_json, fish_skin, garden_skin, manta_skin, jelly_skin)
+        };
 
         let t0 = Instant::now();
         let td = hw.tier_define;
-        let prog_wave  = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("wave_sim.frag"), td)?;
-        let prog_oil   = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("oil_warp.frag"), td)?;
-        let prog_sky   = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("sky_dome.frag"), td)?;
-        let prog_vol   = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("volumetric_half.frag"), td)?;
-        let prog_surf  = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_surface.frag"), td)?;
-        let prog_under = compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_underwater.frag"), td)?;
-        let prog_fish  = compile_program_files(gl, &shaders_dir.join("skin_fish.vert"),  &shaders_dir.join("skin_fish.frag"), td)?;
-        let prog_kelp  = compile_program_files(gl, &shaders_dir.join("kelp.vert"),       &shaders_dir.join("kelp.frag"), td)?;
-        let prog_life  = compile_program_files(gl, &shaders_dir.join("life.vert"),       &shaders_dir.join("life.frag"), td)?;
-        let prog_part  = compile_program_files(gl, &shaders_dir.join("particle.vert"),   &shaders_dir.join("particle.frag"), td)?;
+        #[cfg(feature = "portable")]
+        let (prog_wave, prog_oil, prog_sky, prog_vol, prog_surf, prog_under, prog_fish, prog_kelp, prog_life, prog_part) = (
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "wave_sim.frag",         embedded::SH_WAVE_SIM_FRAG, td)?,
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "oil_warp.frag",         embedded::SH_OIL_WARP_FRAG, td)?,
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "sky_dome.frag",         embedded::SH_SKY_DOME_FRAG, td)?,
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "volumetric_half.frag",  embedded::SH_VOL_HALF_FRAG, td)?,
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "world_surface.frag",    embedded::SH_WORLD_SURF_FRAG, td)?,
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "world_underwater.frag", embedded::SH_WORLD_UNDER_FRAG, td)?,
+            compile_program_sources(gl, "skin_fish.vert",  embedded::SH_SKIN_FISH_VERT,  "skin_fish.frag",        embedded::SH_SKIN_FISH_FRAG, td)?,
+            compile_program_sources(gl, "kelp.vert",       embedded::SH_KELP_VERT,       "kelp.frag",             embedded::SH_KELP_FRAG, td)?,
+            compile_program_sources(gl, "life.vert",       embedded::SH_LIFE_VERT,       "life.frag",             embedded::SH_LIFE_FRAG, td)?,
+            compile_program_sources(gl, "particle.vert",   embedded::SH_PARTICLE_VERT,   "particle.frag",         embedded::SH_PARTICLE_FRAG, td)?,
+        );
+        #[cfg(not(feature = "portable"))]
+        let (prog_wave, prog_oil, prog_sky, prog_vol, prog_surf, prog_under, prog_fish, prog_kelp, prog_life, prog_part) = (
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("wave_sim.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("oil_warp.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("sky_dome.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("volumetric_half.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_surface.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_underwater.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("skin_fish.vert"),  &shaders_dir.join("skin_fish.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("kelp.vert"),       &shaders_dir.join("kelp.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("life.vert"),       &shaders_dir.join("life.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("particle.vert"),   &shaders_dir.join("particle.frag"), td)?,
+        );
         let startup_compile_ms = t0.elapsed().as_secs_f32() * 1000.0;
+        let _ = assets_dir;
 
         let mut shader_mtimes = HashMap::new();
         if let Ok(rd) = fs::read_dir(shaders_dir) {
@@ -406,6 +477,10 @@ impl Renderer {
         }
     }
 
+    #[cfg(feature = "portable")]
+    pub unsafe fn poll_hot_reload(&mut self, _gl: &glow::Context) {}
+
+    #[cfg(not(feature = "portable"))]
     pub unsafe fn poll_hot_reload(&mut self, gl: &glow::Context) {
         if self.last_hot_check.elapsed().as_millis() < 400 {
             return;
