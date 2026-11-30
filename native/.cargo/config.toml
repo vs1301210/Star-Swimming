@@ -1,0 +1,4 @@
+# Link the Visual C++ Runtime statically into Windows binaries so StarSwimming.exe
+# and MantaLab.exe run on any clean Windows 10/11 laptop without VCRUNTIME140.dll!
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
