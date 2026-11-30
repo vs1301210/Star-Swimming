@@ -1,6 +1,7 @@
-// Star Swimming — Complete Authentic Historical Timeline Registry (v1.0 -> v7.1)
-// Every entry loads its REAL reconstructed build from versions/<id>/index.html
-// with original shaders, physics, skins, and historical bugs intact.
+// Star Swimming — Complete Authentic Historical Timeline Registry (v1.0 -> v8.2)
+// WebGL2 builds (v1.0..v8.0) load live playable builds from versions/<id>/index.html;
+// Native Rust + OpenGL 3.3 Core milestones (v8.1..v8.2) present real captured frames,
+// verified GPU telemetry, and instant switch to playable v8.0 WebGL2.
 
 export const MAJOR_ERAS = [
   {
@@ -48,8 +49,8 @@ export const MAJOR_ERAS = [
   {
     major: "v8",
     label: "v8",
-    eraTitle: "Pipeline Híbrido, Hibernação & Volumetria 0.5×",
-    dateSpan: "28 Nov 2026"
+    eraTitle: "Motor Nativo, Ondas 3D & 3 Domínios",
+    dateSpan: "28–30 Nov 2026"
   }
 ];
 
@@ -426,27 +427,62 @@ export const GAME_VERSIONS = [
     path: "versions/v7/v7.1/index.html"
   },
 
-  // ===================== v8 — 28 Nov 2026 (23:15) =====================
+  // ===================== v8 — 28–30 Nov 2026 (v8.0 -> v8.2) =====================
   {
     id: "v8.0",
     major: "v8",
     shortLabel: "v8.0",
     date: "28 Nov 2026",
     time: "23:15",
-    title: "Motor Otimizado: Sky Dome Vivo, Hibernação & 0.5× (Atual)",
-    tags: ["Marco", "Performance", "Atual"],
+    title: "Motor Otimizado: Sky Dome Vivo, Hibernação & 0.5×",
+    tags: ["Marco", "WebGL2", "Performance"],
     summary:
-      "Reconstrução do pipeline gráfico mantendo 100% da beleza visual para qualquer hardware: Sky Dome vivo estilo MilkDrop (reflexo em 1 leitura), shaders separados Superfície/Submerso com hibernação (6 s), early-out de splashes/PDE, volumetria 0.5× alternável (tecla R) e Distribuidor Inteligente de Hardware.",
+      "Reconstrução do pipeline gráfico mantendo 100% da beleza visual para qualquer hardware: Sky Dome vivo estilo MilkDrop (reflexo em 1 leitura), shaders separados Superfície/Submerso com hibernação (6 s), early-out de splashes/PDE, volumetria 0.5× alternável (tecla R) e primeiro porte nativo Rust.",
     changes: [
       "Sky Dome híbrido vivo (1024×512) elimina 5× recálculo do céu na água, peixe e splashes",
       "Shaders separados Superfície vs. Submerso + hibernação de 6 s de PDE/óleo/domínio inativo",
       "Nuvens e god-rays em meia resolução (0.5× vs 1.0× na tecla R) + servidor HTTP/1.1 keep-alive"
     ],
     path: "versions/v8/v8.0/index.html"
+  },
+  {
+    id: "v8.1",
+    major: "v8",
+    shortLabel: "v8.1",
+    date: "29 Nov 2026",
+    time: "22:05",
+    title: "Ondas 3D Reais, Vento, Física de Água & Controle 2.4GHz",
+    tags: ["Marco", "Nativo Rust", "Ondas 3D"],
+    summary:
+      "Evolução física do oceano no porte nativo (StarSwimming.exe): heightfield 3D trocoidal sincronizado CPU+GPU (0 m a 1,5 m em V), vento influenciando água e voo, splash Ricker esculpido na superfície com gotículas 3D, carga de salto Níveis 1–5 (Tempo da Parábola), controle 2.4GHz (RT/LT) e bancada MantaLab.",
+    changes: [
+      "Motor oceânico CPU+GPU (ocean.rs): Sem Vento (0 m), Brisa (15 cm), Moderado (45 cm), Ondas (1,5 m) e Auto",
+      "Splash Ricker (cratera/coroa/jato Worthington) esculpido na própria onda + gotículas 3D esféricas",
+      "Carga de salto Níveis 1–5 + Tempo da Parábola (fim do voo infinito) e controle 2.4GHz / XInput (RT/LT)"
+    ],
+    path: "versions/v8/v8.1/index.html"
+  },
+  {
+    id: "v8.2",
+    major: "v8",
+    shortLabel: "v8.2",
+    date: "30 Nov 2026",
+    time: "07:05",
+    title: "3 Domínios (Abismo/Espelho/Céu) & Hop-Hop Dedicado (Atual)",
+    tags: ["Marco", "Nativo Rust", "Atual"],
+    summary:
+      "Arquitetura de 3 domínios (Abismo / Espelho / Céu) eliminando quedas de FPS nas transições e quiques: ondas 100% algébricas (zero pow()), uHeroSplash[2] pré-filtrado, benchmark síncrono real de GPU (418 FPS em 720p / 250 FPS em 1080p na Iris Xe) e Hop-Hop exclusivo em W/^ (até 6 quiques) separado do voo em Espaço/RT.",
+    changes: [
+      "Domínio intermediário Espelho d'Água com raymarching dedicado e ondas algébricas sem pow()",
+      "Hop-Hop exclusivo segurando W / ^ (até 6 quiques, cancelamento instantâneo ao soltar) e 0 quiques ao pousar de voo",
+      "Benchmark corrigido com GL_TIME_ELAPSED + glFinish e tecla U para alternar VSync + tempo de GPU ao vivo"
+    ],
+    path: "versions/v8/v8.2/index.html"
   }
 ];
 
 export const LATEST_VERSION_ID = GAME_VERSIONS[GAME_VERSIONS.length - 1].id;
+export const LATEST_WEB_VERSION_ID = "v8.0";
 
 export function getVersionById(id) {
   return GAME_VERSIONS.find((v) => v.id === id) || GAME_VERSIONS[GAME_VERSIONS.length - 1];

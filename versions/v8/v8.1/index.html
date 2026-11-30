@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Swimming v8.1 — Ondas 3D Reais, Vento &amp; Física de Água (Nativo Rust)</title>
+  <style>
+    :root {
+      --md-sys-color-surface: #0e1018;
+      --md-sys-color-surface-container-low: #151824;
+      --md-sys-color-surface-container: #1a1e2c;
+      --md-sys-color-surface-container-high: #232838;
+      --md-sys-color-on-surface: #e4e6f1;
+      --md-sys-color-on-surface-variant: #b7bcd0;
+      --md-sys-color-primary: #d8c28a;
+      --md-sys-color-on-primary: #2d2308;
+      --md-sys-color-secondary-container: #303952;
+      --md-sys-color-on-secondary-container: #dde4ff;
+      --md-sys-color-outline-variant: #373d52;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+      font-family: system-ui, -apple-system, "Roboto", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage {
+      position: relative; width: 100%; height: 100%;
+    }
+    .preview-img {
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: center 45%;
+      display: block;
+    }
+    .native-dock {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: min(440px, calc(100vw - 32px));
+      background: var(--md-sys-color-surface-container-low);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+    }
+    .dock-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .dock-title {
+      font-size: 16px; font-weight: 600; color: var(--md-sys-color-on-surface);
+    }
+    .chip {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+      padding: 4px 10px; border-radius: 9999px;
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      white-space: nowrap;
+    }
+    .dock-desc {
+      font-size: 13px; line-height: 1.45;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+    .metrics-row {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px; padding-top: 8px;
+      border-top: 1px solid var(--md-sys-color-outline-variant);
+    }
+    .metric-label {
+      display: block; font-size: 11px; color: var(--md-sys-color-on-surface-variant);
+    }
+    .metric-val {
+      display: block; font-size: 13px; font-weight: 600;
+      color: var(--md-sys-color-primary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .cmd-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .cmd-code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 12px; color: var(--md-sys-color-on-surface);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    }
+    .btn {
+      height: 36px; padding: 0 14px; border-radius: 9999px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid transparent;
+      transition: background-color 150ms ease;
+    }
+    .btn-tonal {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+    }
+    .btn-tonal:hover { background: #3b4664; }
+    .btn-primary {
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+    }
+    .btn-primary:hover { background: #e5d29f; }
+    .btn:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+    @media (max-width: 640px) {
+      .native-dock { right: 12px; bottom: 12px; padding: 12px; }
+      .metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <img class="preview-img" src="preview.png" alt="Captura real da v8.1 em Rust + OpenGL 3.3 Core mostrando ondas 3D de 1,5 m e cratera Ricker esculpida na superfície" />
+    <section class="native-dock" aria-label="Resumo da build nativa v8.1">
+      <div class="dock-header">
+        <h1 class="dock-title">v8.1 · Ondas 3D &amp; Física de Água</h1>
+        <span class="chip">Nativo Rust · GL 3.3</span>
+      </div>
+      <p class="dock-desc">
+        Build do porte nativo (<code>StarSwimming.exe</code>): ondas 3D trocoidais reais (0 a 1,5 m) sincronizadas CPU+GPU, vento dinâmico, splash Ricker esculpido na superfície com gotículas 3D, carga de salto Níveis 1–5 (Tempo da Parábola), controle 2.4GHz (RT/LT) e bancada <code>MantaLab.exe</code>.
+      </p>
+      <div class="metrics-row">
+        <div>
+          <span class="metric-label">Estados do Mar (V)</span>
+          <span class="metric-val">0 m → 1,5 m</span>
+        </div>
+        <div>
+          <span class="metric-label">Parábola / Carga</span>
+          <span class="metric-val">Níveis 1–5</span>
+        </div>
+        <div>
+          <span class="metric-label">Controle 2.4GHz</span>
+          <span class="metric-val">Dir · RT · LT</span>
+        </div>
+      </div>
+      <div class="cmd-box">
+        <code class="cmd-code" id="launch-cmd">native\target\release\StarSwimming.exe</code>
+        <button class="btn btn-tonal" id="btn-copy" type="button">Copiar</button>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btn-play-web" type="button">Jogar v8.0 no Navegador</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("splitSide")) {
+      document.querySelector(".dock-desc").hidden = true;
+      document.querySelector(".cmd-box").hidden = true;
+      document.querySelector(".actions").hidden = true;
+    }
+    document.getElementById("btn-copy").addEventListener("click", async () => {
+      const cmd = document.getElementById("launch-cmd").textContent;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        document.getElementById("btn-copy").textContent = "Copiado";
+        setTimeout(() => (document.getElementById("btn-copy").textContent = "Copiar"), 1600);
+      } catch (_) {}
+    });
+    document.getElementById("btn-play-web").addEventListener("click", () => {
+      window.parent?.postMessage({ type: "EMBED_SELECT_VERSION", id: "v8.0" }, "*");
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyV") window.parent?.postMessage({ type: "EMBED_TOGGLE_VERSION" }, "*");
+    });
+  </script>
+</body>
+</html>

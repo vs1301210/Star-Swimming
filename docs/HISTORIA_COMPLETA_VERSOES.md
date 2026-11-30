@@ -134,17 +134,39 @@ Pasta: [`versions/v7/`](../versions/v7/)
 
 ---
 
-## Era `v8` — Pipeline Híbrido, Hibernação de Domínio & Volumetria `0.5×` *(28 de Novembro de 2026)*
-Pasta: [`versions/v8/`](../versions/v8/)
+## Era `v8` — Pipeline Híbrido, Ondas 3D Reais & Arquitetura de 3 Domínios *(28 – 30 de Novembro de 2026)*
+Pasta: [`versions/v8/`](../versions/v8/) · Porte Nativo: [`native/`](../native/)
 
-### `v8.0` — Motor Otimizado: Sky Dome Vivo, Hibernação & `0.5×` *(Atual)* *(28/11/2026 · 23:15)*
+### `v8.0` — Motor Otimizado: Sky Dome Vivo, Hibernação & Porte Nativo Rust *(28/11/2026 · 23:15)*
 - **Diagnóstico que motivou a `v8.0`:** Medições no Gerenciador de Tarefas e `?bench=1` na `v7.1` mostraram que o uber-shader `WORLD_FRAG` (590 linhas) saturava a Intel Iris Xe em `98%` na superfície (`32,7 fps`, travadas de `159,2 ms`, resolução derrubada para `0,74×`).
 - **Otimizações aplicadas mantendo 100% da beleza visual para todos:**
   - **Sky Dome Vivo Híbrido (`1024×512`)**: o céu continua 100% vivo (técnica MilkDrop), mas renderizado em um mapa-espelho compartilhado — reflexos na água, peixe, horizonte e splashes agora custam **1 leitura de textura** em vez de recalcular galáxias/auroras 5× por pixel.
   - **Shaders Separados (Superfície vs. Submerso) + Hibernação de 6 s**: domínio inativo e simulação PDE/óleo hibernam automaticamente quando fora de uso (sem travar ao "quicar" entre água e ar).
   - **Early-Out Real de Splashes Fourier 3D**: `0` custo de raymarch de splash quando não há splash ativo.
   - **Volumetria em Meia Resolução (`0.5×` ↔ `1.0×` na tecla `R`)**: nuvens e god-rays suaves com upscale bilinear, alternáveis ao vivo para comparação visual.
-  - **Distribuidor Inteligente de Hardware + `server.py` HTTP/1.1 keep-alive**.
-- **Resultado real medido no mesmo notebook (Intel Iris Xe integrada):**
+  - **Distribuidor Inteligente de Hardware + `server.py` HTTP/1.1 keep-alive + primeiro executável nativo Rust (`StarSwimming.exe`)**.
+- **Resultado real medido no WebGL2 (Intel Iris Xe integrada):**
   - **Superfície:** saltou de `32,7 fps` (`0.74×`) → **`59,9 fps` cravados em `1.15×` (`1168×821`, 2,42× mais pixels!)**, `p99` caiu de `129,9 ms` → **`23,6 ms`**, CPU `0,92 ms`.
   - **Submerso:** saltou de `54,2 fps` → **`60,0 fps` cravados em `1.15×`**, `p99 = 21,8 ms`, CPU `0,65 ms`, compilação total de shaders em **`81,5 ms`**!
+
+### `v8.1` — Ondas 3D Reais, Vento Dinâmico, Física de Água & Controle 2.4GHz *(29/11/2026 · 22:05)*
+- **Motivação:** Evoluir a superfície do oceano de ondas suaves para um mar procedural com volume físico real, vento influenciando água e voo, splashes integrados ao próprio líquido, fim do "voo infinito" e suporte nativo a controle 2.4GHz.
+- **Principais evoluções no motor nativo (`native/`):**
+  - **Motor Oceânico CPU+GPU (`ocean.rs`):** fonte única de verdade sincronizada entre física e shader, com estados de mar cicáveis na tecla **`V`**: `Sem Vento (0 m)`, `Brisa (15 cm)`, `Moderado (45 cm)`, `Ondas (1,5 m)` e `Auto` (com `Forte 2,5 m`, `Extremo 3 m+` e `Tempestade 15 m` já estruturados para o futuro).
+  - **Heightfield 3D Trocoidal Assimétrico + `gl_FragDepth`:** ondas reais com cristas agudas, oclusão verdadeira do peixe atrás das paredes de água, espalhamento subsuperficial esmeralda (SSS) e espuma procedural rasgada pelo vento.
+  - **Splash Ricker Wavelet + Gotículas 3D Esféricas:** substituição do efeito cartunesco flutuante por cratera, coroa e jato de Worthington esculpidos diretamente na superfície líquida, acompanhados por gotículas 3D instanciadas com reflexo/refração do céu (`particle.vert` / `particle.frag`).
+  - **Carga de Salto Níveis 1–5 + Tempo da Parábola:** segurar `Espaço`/`RT` submerso carrega força de salto de 1 a 5 (~1,5 s/nível) e define o orçamento de voo da parábola (eliminando o voo infinito sem perder o controle aéreo expressivo).
+  - **Controle 2.4GHz / XInput (`gamepad.rs` via `gilrs`):** mapeamento dedicado no Analógico/D-Pad, `RT` (salto/voo) e `LT` (sprint proporcional).
+  - **Bancada Anatômica `MantaLab.exe` (`manta_lab.rs`):** reconstrução paramétrica 45×33 da *Mobula birostris* baseada em referências reais com SDF vetorial e pele hexagonal.
+
+### `v8.2` — Arquitetura de 3 Domínios, Performance Real & Hop-Hop Dedicado *(Atual)* *(30/11/2026 · 07:05)*
+- **Diagnóstico que motivou a `v8.2`:** Ao sair da água ou fazer "hop-hop" contínuo, o FPS oscilava entre `20–47 FPS` devido a raios rasantes com `pow()` em loop, múltiplos splashes simultâneos e alternância brusca entre os mundos Superfície e Submerso. Além disso, o antigo `--bench` sem `glFinish` inflava o FPS pela fila assíncrona do OpenGL.
+- **Arquitetura de 3 Domínios (`Abismo` / `Espelho` / `Céu`):**
+  - Criação do domínio intermediário **`Espelho` (`WaterMirror`)** exclusivo para transições e quiques na água, com histerese limpa, budget de raymarching otimizado (`12` passos no Espelho / `6` no Céu), nuvens volumétricas em 10 Hz no Espelho e **ondas 100% algébricas (zero `pow()`)** + `uHeroSplash[2]` pré-filtrado na CPU.
+  - **Separação estrita entre Hop-Hop e Voo (`fish.rs`):**
+    - **`W` / `^` (apenas):** ativa e sustenta o **Hop-Hop** (até **6 quiques** rítmicos sobre as ondas no domínio `Espelho`). Soltar `W` / `^` cancela instantaneamente para mergulho limpo.
+    - **`Espaço` / `RT`:** exclusivo para **Impulso de Voo** (carga Níveis 1–5 + Tempo da Parábola). Retornar do voo para a água **nunca** mais dispara quique acidental (`flightReturnSkips = 0`).
+- **Benchmark Real Síncrono (`GL_TIME_ELAPSED + glFinish`) na Intel Iris Xe (`Ondas 1,5 m`):**
+  - **`1280×720`:** Espelho/Hop-Hop **`418,2 FPS`** (`GPU 1,69 ms`, `p99 3,60 ms`) · Céu **`501,0 FPS`** (`GPU 1,30 ms`) · Abismo **`278,2 FPS`** (`GPU 2,57 ms`).
+  - **`1920×1080` (Full HD):** Espelho/Hop-Hop **`250,1 FPS`** (`GPU 3,09 ms`, `p99 5,21 ms`) · Céu **`296,3 FPS`** (`GPU 2,47 ms`) · Abismo **`308,2 FPS`** (`GPU 2,35 ms`).
+  - Atalho **`U`** adicionado ao jogo para alternar **VSync ↔ FPS Livre** ao vivo com exibição do tempo real da GPU (`ms`) na barra de título.

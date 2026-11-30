@@ -5,16 +5,17 @@ import {
   MAJOR_ERAS,
   GAME_VERSIONS,
   LATEST_VERSION_ID,
+  LATEST_WEB_VERSION_ID,
   getVersionById,
   getVersionsByMajor
-} from "./versions.js?v=27";
+} from "./versions.js?v=28";
 
 const urlParams = new URLSearchParams(window.location.search);
 const splitParam = urlParams.get("split");
 
-// If user requested ?bench=1 directly on root, forward cleanly to latest v7.1 build
+// If user requested ?bench=1 directly on root, forward cleanly to latest playable WebGL2 build (v8.0)
 if (urlParams.get("bench") === "1") {
-  window.location.replace(`${getVersionById(LATEST_VERSION_ID).path}?bench=1`);
+  window.location.replace(`${getVersionById(LATEST_WEB_VERSION_ID).path}?bench=1`);
 }
 
 const state = {
@@ -324,6 +325,10 @@ window.addEventListener("message", (ev) => {
   if (!msg || typeof msg !== "object") return;
   if (msg.type === "EMBED_TOGGLE_VERSION") {
     setVersionPanelOpen(versionPanel.hidden);
+  } else if (msg.type === "EMBED_SELECT_VERSION" && msg.id) {
+    state.splitEnabled = false;
+    state.activeId = getVersionById(msg.id).id;
+    renderUI();
   } else if (msg.type === "EMBED_KEY" && state.splitEnabled) {
     postKeyToTargets(msg.event, msg, msg.from);
   }

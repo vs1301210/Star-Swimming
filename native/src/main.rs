@@ -53,18 +53,21 @@ struct BenchState {
     phase_start: Instant,
     last_frame: Instant,
     hop_dt: Vec<f32>,
+    hop_gpu: Vec<f32>,
     hop_cpu: Vec<f32>,
     hop_skips: u32,
     hop_limit_plunged: bool,
     flight_return_skips: u32,
     flight_return_plunged: bool,
     sky_dt: Vec<f32>,
+    sky_gpu: Vec<f32>,
     sky_cpu: Vec<f32>,
     under_dt: Vec<f32>,
+    under_gpu: Vec<f32>,
     under_cpu: Vec<f32>,
 }
 
-fn summarize(dts: &[f32], cpus: &[f32]) -> String {
+fn summarize(dts: &[f32], gpus: &[f32], cpus: &[f32]) -> String {
     if dts.is_empty() {
         return "{}".into();
     }
@@ -72,26 +75,46 @@ fn summarize(dts: &[f32], cpus: &[f32]) -> String {
     s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let avg = dts.iter().sum::<f32>() / dts.len() as f32;
     let cpu_avg = cpus.iter().sum::<f32>() / cpus.len().max(1) as f32;
-    let pct = |p: f32| s[((s.len() as f32 * p) as usize).min(s.len() - 1)];
+    let pct = |v: &[f32], p: f32| v[((v.len() as f32 * p) as usize).min(v.len() - 1)];
+
+    let (gpu_avg, gpu_p95, gpu_fps) = if !gpus.is_empty() {
+        let mut gs = gpus.to_vec();
+        gs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let ga = gpus.iter().sum::<f32>() / gpus.len() as f32;
+        (ga, pct(&gs, 0.95), 1000.0 / ga.max(0.05))
+    } else {
+        (avg, pct(&s, 0.95), 1000.0 / avg.max(0.1))
+    };
+
     format!(
-        "{{\"frames\":{},\"avgFps\":{:.1},\"p50Ms\":{:.2},\"p95Ms\":{:.2},\"p99Ms\":{:.2},\"maxMs\":{:.2},\"avgCpuMs\":{:.2}}}",
+        "{{\"frames\":{},\"realFps\":{:.1},\"gpuFps\":{:.1},\"avgWallMs\":{:.2},\"p50Ms\":{:.2},\"p95Ms\":{:.2},\"p99Ms\":{:.2},\"maxMs\":{:.2},\"avgGpuMs\":{:.2},\"p95GpuMs\":{:.2},\"avgCpuMs\":{:.2}}}",
         dts.len(),
         1000.0 / avg.max(0.1),
-        pct(0.50),
-        pct(0.95),
-        pct(0.99),
+        gpu_fps,
+        avg,
+        pct(&s, 0.50),
+        pct(&s, 0.95),
+        pct(&s, 0.99),
         s[s.len() - 1],
+        gpu_avg,
+        gpu_p95,
         cpu_avg
     )
 }
 
 struct App {
     bench_mode: bool,
+    init_size: (u32, u32),
+    vsync_enabled: bool,
     window: Option<Window>,
     gl_surface: Option<Surface<WindowSurface>>,
     gl_ctx: Option<PossiblyCurrentContext>,
     gl: Option<glow::Context>,
     renderer: Option<Renderer>,
+    gpu_queries: Option<[glow::Query; 2]>,
+    gpu_query_idx: usize,
+    gpu_query_primed: bool,
+    smooth_gpu_ms: f32,
     fish: FlyingFishController,
     ocean: OceanState,
     audio: CosmicAudio,
@@ -105,18 +128,29 @@ struct App {
     smooth_fps: u32,
     bench: Option<BenchState>,
     snap_path: Option<String>,
+    snap_hop_mode: bool,
     snap_frames: u32,
 }
 
 impl App {
-    fn new(bench_mode: bool, snap_path: Option<String>) -> Self {
+    fn new(bench_mode: bool, init_size: (u32, u32), snap_path: Option<String>, snap_hop_mode: bool) -> Self {
         let mut fish = FlyingFishController::new();
         let mut ocean = OceanState::new();
         if bench_mode || snap_path.is_some() {
             if snap_path.is_some() {
-                fish.pos = [0.0, 0.95, 2.0];
-                fish.cam_pos = [0.0, 1.95, -8.0];
-                fish.cam_target = [0.0, 0.65, 16.0];
+                if snap_hop_mode {
+                    fish.pos = [0.0, 1.35, 1.5];
+                    fish.vel = [0.0, 3.8, 12.5];
+                    fish.speed = 12.5;
+                    fish.hop_hop_active = true;
+                    fish.skip_combo = 3;
+                    fish.cam_pos = [0.0, 1.85, -7.2];
+                    fish.cam_target = [0.0, 0.85, 14.0];
+                } else {
+                    fish.pos = [0.0, 0.95, 2.0];
+                    fish.cam_pos = [0.0, 1.95, -8.0];
+                    fish.cam_target = [0.0, 0.65, 16.0];
+                }
             } else {
                 // Start just beneath the wave surface so --bench authentically tests W-only breach -> 6 skips -> plunge!
                 fish.pos = [0.0, -0.55, 2.0];
@@ -128,17 +162,28 @@ impl App {
             ocean.wind_preset = WindPreset::Ondas;
             ocean.wind_strength = 1.0;
             if snap_path.is_some() {
-                // Inject a live 3D splash crater/crown right in front of the camera for visual verification!
-                ocean.push_splash(2.2, 4.5, 0.0, -2.4);
+                if snap_hop_mode {
+                    ocean.push_splash(0.0, -1.8, 0.0, 1.45);
+                    ocean.push_splash(0.0, 4.6, 0.12, 1.65);
+                } else {
+                    // Inject a live 3D splash crater/crown right in front of the camera for visual verification!
+                    ocean.push_splash(2.2, 4.5, 0.0, -2.4);
+                }
             }
         }
         Self {
             bench_mode,
+            init_size,
+            vsync_enabled: !bench_mode,
             window: None,
             gl_surface: None,
             gl_ctx: None,
             gl: None,
             renderer: None,
+            gpu_queries: None,
+            gpu_query_idx: 0,
+            gpu_query_primed: false,
+            smooth_gpu_ms: 0.0,
             fish,
             ocean,
             audio: CosmicAudio::new(),
@@ -156,20 +201,24 @@ impl App {
                     phase_start: Instant::now(),
                     last_frame: Instant::now(),
                     hop_dt: Vec::new(),
+                    hop_gpu: Vec::new(),
                     hop_cpu: Vec::new(),
                     hop_skips: 0,
                     hop_limit_plunged: false,
                     flight_return_skips: 0,
                     flight_return_plunged: false,
                     sky_dt: Vec::new(),
+                    sky_gpu: Vec::new(),
                     sky_cpu: Vec::new(),
                     under_dt: Vec::new(),
+                    under_gpu: Vec::new(),
                     under_cpu: Vec::new(),
                 })
             } else {
                 None
             },
             snap_path,
+            snap_hop_mode,
             snap_frames: 6,
         }
     }
@@ -178,6 +227,12 @@ impl App {
         if let (Some(win), Some(ren)) = (&self.window, &self.renderer) {
             let theme = THEME_NAMES[self.settings.theme_mode.clamp(0, 5) as usize];
             let pad_tag = if self.gamepad.connected { " | Controle OK" } else { "" };
+            let vsync_tag = if self.vsync_enabled { "VSync" } else { "Livre" };
+            let gpu_tag = if self.smooth_gpu_ms > 0.05 {
+                format!(" GPU {:.1}ms", self.smooth_gpu_ms)
+            } else {
+                String::new()
+            };
             let wave_m = self.ocean.max_wave_height * 2.0;
             let domain_lbl = ren.current_domain.label();
             let skip_tag = if self.fish.hop_hop_active {
@@ -193,8 +248,8 @@ impl App {
                 String::new()
             };
             win.set_title(&format!(
-                "Star Swimming v8.2 | {} fps | Meio: {} | Mar: {} (~{:.2}m) (V) | Ceu: {} (1-6){}{}{}",
-                self.smooth_fps, domain_lbl, self.ocean.wind_preset.label(), wave_m, theme, skip_tag, flight_tag, pad_tag
+                "Star Swimming v8.2 | {} fps ({}{}) [U] | Meio: {} | Mar: {} (~{:.2}m) (V) | Ceu: {} (1-6){}{}{}",
+                self.smooth_fps, vsync_tag, gpu_tag, domain_lbl, self.ocean.wind_preset.label(), wave_m, theme, skip_tag, flight_tag, pad_tag
             ));
         }
     }
@@ -207,7 +262,7 @@ impl ApplicationHandler for App {
         }
         let win_attrs = Window::default_attributes()
             .with_title("Star Swimming v8.2 Native — Mar de Estrelas")
-            .with_inner_size(PhysicalSize::new(1280u32, 720u32));
+            .with_inner_size(PhysicalSize::new(self.init_size.0, self.init_size.1));
 
         let template = ConfigTemplateBuilder::new().with_depth_size(24);
         let display_builder = DisplayBuilder::new().with_window_attributes(Some(win_attrs));
@@ -257,6 +312,14 @@ impl ApplicationHandler for App {
                 .expect("Failed to initialize Star Swimming Native renderer")
         };
 
+        // OpenGL 3.3 Core hardware GPU timer queries (GL_TIME_ELAPSED) for real GPU frame timing
+        let gpu_queries = unsafe {
+            match (gl.create_query(), gl.create_query()) {
+                (Ok(q0), Ok(q1)) => Some([q0, q1]),
+                _ => None,
+            }
+        };
+
         println!(
             "Star Swimming v8.2 Native ready | GPU: {} | Profile: {} | Shader compile: {:.1} ms | Assets: {}",
             renderer.hw.renderer_str,
@@ -270,6 +333,7 @@ impl ApplicationHandler for App {
         self.gl_ctx = Some(gl_ctx);
         self.gl = Some(gl);
         self.renderer = Some(renderer);
+        self.gpu_queries = gpu_queries;
         self.last_time = Instant::now();
         if let Some(b) = &mut self.bench {
             b.phase_start = Instant::now();
@@ -320,6 +384,19 @@ impl ApplicationHandler for App {
                         }
                         self.update_title();
                     }
+                    KeyCode::KeyU if down => {
+                        self.vsync_enabled = !self.vsync_enabled;
+                        if let (Some(surf), Some(ctx)) = (&self.gl_surface, &self.gl_ctx) {
+                            let iv = if self.vsync_enabled {
+                                SwapInterval::Wait(NonZeroU32::new(1).unwrap())
+                            } else {
+                                SwapInterval::DontWait
+                            };
+                            let _ = surf.set_swap_interval(ctx, iv);
+                        }
+                        println!("[VSync] {}", if self.vsync_enabled { "ON (60 Hz)" } else { "OFF (FPS Livre)" });
+                        self.update_title();
+                    }
                     KeyCode::KeyF | KeyCode::F11 if down => {
                         if let Some(win) = &self.window {
                             if win.fullscreen().is_some() {
@@ -355,7 +432,8 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 let cpu_t0 = Instant::now();
                 let now = Instant::now();
-                let dt = (now - self.last_time).as_secs_f32().clamp(0.001, 0.05);
+                let wall_dt = (now - self.last_time).as_secs_f32().max(0.0001);
+                let dt = wall_dt.clamp(0.001, 0.05);
                 self.last_time = now;
                 self.elapsed += dt;
 
@@ -461,11 +539,19 @@ impl ApplicationHandler for App {
 
                 if self.snap_path.is_some() {
                     self.ocean.update(self.elapsed, 0.016, self.settings.water_strength);
-                    self.fish.cam_pos = [0.0, 2.05, -8.5];
-                    self.fish.cam_target = [0.0, 0.55, 16.0];
-                    self.fish.cam_up = [0.0, 1.0, 0.0];
-                    self.fish.pos = [-1.4, 1.35, 0.5];
-                    self.fish.wing_spread = 0.95;
+                    if self.snap_hop_mode {
+                        self.fish.cam_pos = [0.0, 1.85, -7.2];
+                        self.fish.cam_target = [0.0, 0.85, 14.0];
+                        self.fish.cam_up = [0.0, 1.0, 0.0];
+                        self.fish.pos = [0.0, 1.35, 1.5];
+                        self.fish.wing_spread = 0.68;
+                    } else {
+                        self.fish.cam_pos = [0.0, 2.05, -8.5];
+                        self.fish.cam_target = [0.0, 0.55, 16.0];
+                        self.fish.cam_up = [0.0, 1.0, 0.0];
+                        self.fish.pos = [-1.4, 1.35, 0.5];
+                        self.fish.wing_spread = 0.95;
+                    }
                 } else {
                     self.ocean.update(self.elapsed, dt, self.settings.water_strength);
                     let droplet_scale = self.renderer.as_ref().map(|r| r.hw.droplet_scale).unwrap_or(1.0);
@@ -482,21 +568,43 @@ impl ApplicationHandler for App {
                 if let (Some(gl), Some(ren), Some(surf), Some(ctx)) =
                     (&self.gl, &mut self.renderer, &self.gl_surface, &self.gl_ctx)
                 {
+                    let mut measured_gpu_ms: Option<f32> = None;
                     unsafe {
                         if !self.bench_mode {
                             ren.poll_hot_reload(gl);
                         }
-                        ren.render(gl, &self.fish, &self.ocean, &self.settings, self.elapsed, dt);
-                    }
-                    let cpu_ms = cpu_t0.elapsed().as_secs_f32() * 1000.0;
-                    if let Some(b) = &mut self.bench {
-                        match b.phase {
-                            BenchPhase::HopHopMirror => b.hop_cpu.push(cpu_ms),
-                            BenchPhase::SkyHigh => b.sky_cpu.push(cpu_ms),
-                            BenchPhase::Underwater => b.under_cpu.push(cpu_ms),
-                            _ => {}
+                        if let Some(qs) = self.gpu_queries {
+                            let cur_q = qs[self.gpu_query_idx];
+                            let prev_q = qs[1 - self.gpu_query_idx];
+                            if !self.bench_mode && self.gpu_query_primed {
+                                let avail = gl.get_query_parameter_u32(prev_q, glow::QUERY_RESULT_AVAILABLE);
+                                if avail != 0 {
+                                    let ns = gl.get_query_parameter_u32(prev_q, glow::QUERY_RESULT);
+                                    let gms = ns as f32 / 1_000_000.0;
+                                    self.smooth_gpu_ms = if self.smooth_gpu_ms <= 0.01 {
+                                        gms
+                                    } else {
+                                        self.smooth_gpu_ms * 0.85 + gms * 0.15
+                                    };
+                                }
+                            }
+                            gl.begin_query(glow::TIME_ELAPSED, cur_q);
+                            ren.render(gl, &self.fish, &self.ocean, &self.settings, self.elapsed, dt);
+                            gl.end_query(glow::TIME_ELAPSED);
+                            if self.bench_mode {
+                                // Synchronous real GPU timing in --bench: wait for full rasterization!
+                                // Prevents OpenGL async command-queue inflation (fake 700+ FPS readings).
+                                let ns = gl.get_query_parameter_u32(cur_q, glow::QUERY_RESULT);
+                                measured_gpu_ms = Some(ns as f32 / 1_000_000.0);
+                            } else {
+                                self.gpu_query_idx = 1 - self.gpu_query_idx;
+                                self.gpu_query_primed = true;
+                            }
+                        } else {
+                            ren.render(gl, &self.fish, &self.ocean, &self.settings, self.elapsed, dt);
                         }
                     }
+                    let cpu_ms = cpu_t0.elapsed().as_secs_f32() * 1000.0;
                     let mut snap_done = false;
                     if let (Some(path), Some(win)) = (&self.snap_path, &self.window) {
                         if self.snap_frames == 0 {
@@ -521,6 +629,30 @@ impl ApplicationHandler for App {
                         }
                     }
                     let _ = surf.swap_buffers(ctx);
+                    if self.bench_mode {
+                        // Ensure full GPU completion before recording next frame's wall-clock delta
+                        unsafe { gl.finish(); }
+                        if let Some(b) = &mut self.bench {
+                            let sec = (now - b.phase_start).as_secs_f32();
+                            if sec > 0.35 {
+                                match b.phase {
+                                    BenchPhase::HopHopMirror => {
+                                        b.hop_cpu.push(cpu_ms);
+                                        if let Some(g) = measured_gpu_ms { b.hop_gpu.push(g); }
+                                    }
+                                    BenchPhase::SkyHigh => {
+                                        b.sky_cpu.push(cpu_ms);
+                                        if let Some(g) = measured_gpu_ms { b.sky_gpu.push(g); }
+                                    }
+                                    BenchPhase::Underwater => {
+                                        b.under_cpu.push(cpu_ms);
+                                        if let Some(g) = measured_gpu_ms { b.under_gpu.push(g); }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
                     if snap_done {
                         event_loop.exit();
                         return;
@@ -528,7 +660,7 @@ impl ApplicationHandler for App {
                 }
 
                 self.fps_frames += 1;
-                self.fps_accum += dt;
+                self.fps_accum += wall_dt;
                 if self.fps_accum >= 0.35 {
                     self.smooth_fps = (self.fps_frames as f32 / self.fps_accum).round() as u32;
                     self.fps_frames = 0;
@@ -540,7 +672,7 @@ impl ApplicationHandler for App {
                     if let (Some(b), Some(ren), Some(win)) = (&self.bench, &self.renderer, &self.window) {
                         let sz = win.inner_size();
                         println!(
-                            "{{\"status\":\"BENCHMARK_DONE\",\"version\":\"v8.2-3domain-rust\",\"renderer\":\"{}\",\"dispatcherProfile\":\"{}\",\"seaState\":\"Ondas (1.5m)\",\"startupCompileMs\":{:.1},\"windowPx\":\"{}x{}\",\"hopSkips\":{},\"hopLimitPlunged\":{},\"flightReturnSkips\":{},\"flightReturnPlunged\":{},\"hopHopMirror\":{},\"skyHigh\":{},\"underwater\":{}}}",
+                            "{{\"status\":\"BENCHMARK_DONE\",\"version\":\"v8.2-3domain-rust\",\"timingMode\":\"GL_TIME_ELAPSED+glFinish\",\"renderer\":\"{}\",\"dispatcherProfile\":\"{}\",\"seaState\":\"Ondas (1.5m)\",\"startupCompileMs\":{:.1},\"windowPx\":\"{}x{}\",\"hopSkips\":{},\"hopLimitPlunged\":{},\"flightReturnSkips\":{},\"flightReturnPlunged\":{},\"hopHopMirror\":{},\"skyHigh\":{},\"underwater\":{}}}",
                             ren.hw.renderer_str.replace('"', "'"),
                             ren.hw.name,
                             ren.startup_compile_ms,
@@ -550,9 +682,9 @@ impl ApplicationHandler for App {
                             b.hop_limit_plunged,
                             b.flight_return_skips,
                             b.flight_return_plunged,
-                            summarize(&b.hop_dt, &b.hop_cpu),
-                            summarize(&b.sky_dt, &b.sky_cpu),
-                            summarize(&b.under_dt, &b.under_cpu)
+                            summarize(&b.hop_dt, &b.hop_gpu, &b.hop_cpu),
+                            summarize(&b.sky_dt, &b.sky_gpu, &b.sky_cpu),
+                            summarize(&b.under_dt, &b.under_gpu, &b.under_cpu)
                         );
                     }
                     event_loop.exit();
@@ -572,13 +704,22 @@ impl ApplicationHandler for App {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let bench_mode = args.iter().any(|a| a == "--bench");
-    let snap_path = args
+    let init_size = args
         .iter()
-        .position(|a| a == "--snapshot-ocean")
+        .position(|a| a == "--res")
         .and_then(|i| args.get(i + 1))
-        .cloned();
+        .and_then(|s| s.split_once('x'))
+        .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
+        .unwrap_or((1280, 720));
+    let (snap_path, snap_hop_mode) = if let Some(i) = args.iter().position(|a| a == "--snapshot-hop") {
+        (args.get(i + 1).cloned(), true)
+    } else if let Some(i) = args.iter().position(|a| a == "--snapshot-ocean") {
+        (args.get(i + 1).cloned(), false)
+    } else {
+        (None, false)
+    };
     let event_loop = EventLoop::new().expect("EventLoop");
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App::new(bench_mode, snap_path);
+    let mut app = App::new(bench_mode, init_size, snap_path, snap_hop_mode);
     event_loop.run_app(&mut app).expect("run_app");
 }

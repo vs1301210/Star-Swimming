@@ -48,11 +48,11 @@ Para rodar liso até em notebooks com **Intel Celeron + 4 GB de RAM** (sem o pes
 
 - **Executável único leve** (`native/target/release/StarSwimming.exe`) + bancada 3D anatômica **`MantaLab.exe`** — o jogador **não** precisa instalar Rust, Python nem navegador!
 - **RAM Privada medida:** **`81 – 98 MB`** (contra ~450 MB do navegador + ~900 MB Shared GPU).
-- **Compilação de shaders no startup:** **`~28 ms`** (com tiers automáticos de hardware `LOW` / `MID` / `HIGH`).
-- **Arquitetura de 3 Domínios (`Abismo` / `Espelho` / `Céu`)** com benchmark real na **Intel Iris Xe integrada (`1280×720`, `Ondas 1.5m`, `--bench`)**:
-  - **Espelho d'Água (Hop-Hop 6/6 + splashes):** **`702 FPS`** (`p50 = 0,48 ms`, `p95 = 1,77 ms`, `0,12 ms` CPU)
-  - **Céu (voo alto):** **`1076 FPS`** (`p50 = 0,35 ms`, `p95 = 1,55 ms`, `0,11 ms` CPU)
-  - **Abismo (submerso):** **`896 FPS`** (`p50 = 0,41 ms`, `p95 = 1,77 ms`, `0,11 ms` CPU)
+- **Compilação de shaders no startup:** **`~53 ms`** (com tiers automáticos de hardware `LOW` / `MID` / `HIGH`).
+- **Arquitetura de 3 Domínios (`Abismo` / `Espelho` / `Céu`)** com benchmark **real síncrono de GPU (`GL_TIME_ELAPSED + glFinish`)** na **Intel Iris Xe integrada (`Ondas 1,5 m`, `--bench`)**:
+  - **`1280×720`:** Espelho/Hop-Hop **`418 FPS`** (`GPU 1,69 ms`, `p99 3,60 ms`) · Céu **`501 FPS`** (`GPU 1,30 ms`) · Abismo **`278 FPS`** (`GPU 2,57 ms`)
+  - **`1920×1080` (Full HD):** Espelho/Hop-Hop **`250 FPS`** (`GPU 3,09 ms`, `p99 5,21 ms`) · Céu **`296 FPS`** (`GPU 2,47 ms`) · Abismo **`308 FPS`** (`GPU 2,35 ms`)
+  - Pressione **`U`** ao vivo durante o jogo para alternar **VSync (60 Hz) ↔ FPS Livre** e ver o tempo real da GPU (`ms`) na barra de título!
 - **Ondas 3D reais, vento e física de água (`V`):** níveis `Sem Vento (0 m)`, `Brisa (15 cm)`, `Moderado (45 cm)`, `Ondas (1,5 m)` e `Auto`, splash Ricker esculpido na superfície + gotículas 3D esféricas instanciadas, carga de salto Níveis 1–5 com **Tempo da Parábola**, **Hop-Hop** (até 6 quiques segurando `W`/`^`) separado do **Impulso de Voo** (`Espaço`/`RT`), e suporte nativo a **controle 2.4GHz / XInput** (`Direcional`, `RT` voo/salto, `LT` sprint).
 - **Hot-Reload instantâneo de shaders (`native/shaders/*.frag`):** edite qualquer equação e veja ao vivo sem recompilar o Rust.
 
@@ -99,7 +99,7 @@ Depois abra no navegador:
 
 ---
 
-## Linha do Tempo Resumida (7 Grandes Eras · 22 Builds Reais)
+## Linha do Tempo Resumida (8 Grandes Eras · 25 Builds Reais)
 
 | Era | Data | Subversões | Grande Transformação | Pasta |
 | :--- | :--- | :--- | :--- | :--- |
@@ -110,7 +110,7 @@ Depois abra no navegador:
 | **`v5`** | 26 Nov 2026 | `v5.0` → `v5.1` | **Bioluminescência Pandora & Refração**: brilho HDR suave, refração Fresnel e reflexos neon coloridos na areia e no ventre do peixe | [`versions/v5/`](versions/v5/) |
 | **`v6`** | 27 Nov 2026 | `v6.0` → `v6.1` | **Bio-Fourier 3D (SegNext) & Manobras na GPU**: Arraia-Manta e Água-Viva extraídas de vídeos reais da natureza + escalonador inteligente de manobras 3D | [`versions/v6/`](versions/v6/) |
 | **`v7`** | 27 Nov 2026 | `v7.0` → `v7.1` | **Volume Biológico 3D, Boca & Onda Harmônica**: casco dorsal/ventral com 5 brânquias, boca filtradora esporádica, correção do zig-zag (malha de 13 colunas) e preset `Espelho Estrelado (v1)` | [`versions/v7/`](versions/v7/) |
-| **`v8`** | 28–30 Nov 2026 | `v8.0` → `v8.2` | **Motor Nativo Rust (`v8.0`), Ondas 3D & Física de Água (`v8.1`) e 3 Domínios / Performance (`v8.2`)**: Sky Dome vivo + shaders separados (`v8.0`); ondas 3D reais (`0–1,5 m`), vento dinâmico, Ricker splash + gotículas 3D, carga Níveis 1–5 + Tempo da Parábola, controle 2.4GHz (`RT`/`LT`) e `MantaLab` (`v8.1`); arquitetura de 3 domínios (`Abismo`/`Espelho`/`Céu`), 702–1076 FPS na Iris Xe e mecânica Hop-Hop (`W`/`^`, até 6 quiques) separada do voo (`Espaço`/`RT`) (`v8.2`) | [`versions/v8/`](versions/v8/) · [`native/`](native/) |
+| **`v8`** | 28–30 Nov 2026 | `v8.0` → `v8.2` | **Motor Otimizado & Porte Nativo (`v8.0`), Ondas 3D & Física de Água (`v8.1`) e 3 Domínios / Performance Real (`v8.2`)**: Sky Dome vivo + shaders separados (`v8.0`); ondas 3D reais (`0–1,5 m`), vento dinâmico, Ricker splash + gotículas 3D, carga Níveis 1–5 + Tempo da Parábola, controle 2.4GHz (`RT`/`LT`) e `MantaLab` (`v8.1`); arquitetura de 3 domínios (`Abismo`/`Espelho`/`Céu`), 250–501 FPS reais medidos via GPU Timer Query e mecânica Hop-Hop (`W`/`^`, até 6 quiques) separada do voo (`Espaço`/`RT`) (`v8.2`) | [`versions/v8/`](versions/v8/) · [`native/`](native/) |
 
 ---
 
