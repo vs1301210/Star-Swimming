@@ -27,19 +27,24 @@
 
 ---
 
-## 3. Política Visual & Escalabilidade (Regra Permanente)
+## 3. Política Visual, Performance & Linha de Trabalho (Regras Permanentes)
+- [x] **Linha de Trabalho Principal:** desenvolvimento 100% focado no **motor nativo Rust para PC** (ambiente principal **Windows 11**, com compatibilidade **Linux**). A versão Web fica congelada (mexendo apenas na timeline interativa quando solicitado); portes **Android** e **Linux** / `.exe` portátil são gerados sob demanda em marcos fechados.
 - [x] **Qualidade atual (`v8.2`) definida como Linha de Base Universal:**
-  - Não degradar o visual base (ondas 3D, reflexos vivos, splashes Ricker + gotículas 3D, jardim abissal e fauna Bio-Fourier) — garante uma experiência bonita e jogável inclusive em notebooks integrados antigos (~2012+ / Celeron).
+  - Não degradar o visual base (ondas 3D, reflexos vivos, splashes Ricker + gotículas 3D, jardim abissal e fauna Bio-Fourier) — garante `30 FPS` mínimo / `45 FPS` estável em hardware de entrada (Celeron) e `60 FPS` como objetivo universal.
+- [x] **Delta Time Real (`f64`), PDE Fixa (`120 Hz`) & Limitador de FPS (`VSync` / `30..500 FPS` em `U`):**
+  - Velocidade da simulação 100% independente do FPS + teto máximo seguro de `500 FPS` no PC (e teto futuro de `120 FPS` no porte Mobile nativo) para evitar GPUs dedicadas a 98% sem necessidade.
 - [ ] **Extras puramente visuais para `TIER_MID` e `TIER_HIGH` (escalabilidade apenas "para cima"):**
   - Refinamentos extras de **luz, atmosfera e shaders** para máquinas mais potentes e GPUs dedicadas, com **zero impacto em mecânicas, física ou gameplay**.
+- [ ] **Perfil de Estresse Automático (`--bench --stress`):** testar piores cenários (tempestade + múltiplos cardumes/seres) para garantir o piso de 30–60 FPS em iGPUs a cada nova versão.
 
 ---
 
 ## 4. Seres Subaquáticos, Skins, Animações & Ecossistema Vivo
 - [ ] **Finalizar skins e animações dos seres subaquáticos:**
   - Concluir e refinar as skins ("forjados dentro de uma galáxia", reagindo à luz e ao ambiente) e animações fluidas de todos os seres atuais: **Peixe-Voador**, **Arraia-Manta** (integrar a versão anatômica do `MantaLab.exe` ao jogo principal), **Águas-Vivas Lunares** e **cardumes**.
-- [ ] **Ecossistema vivo & interação com animais:**
-  - **Cardumes dinâmicos** que reagem à presença e ao movimento do jogador, deixando o ambiente genuinamente vivo e visualmente marcante.
+- [ ] **Ecossistema vivo, densidade ecológica por bioma & interação com animais:**
+  - **Cardumes dinâmicos** que reagem à presença e ao movimento do jogador, deixando o ambiente genuinamente vivo e visualmente marcante (mantendo `instancing` na GPU + séries de Fourier truncadas).
+  - **Densidade populacional condicionada por bioma** (*Orla / Corais / Mar Aberto / Abissal* + recursos locais) para dispersar a fauna de forma natural e evitar sobrecarga por aglomeração na tela.
   - Definir mecânicas futuras de interação direta entre o jogador e os seres.
 - [ ] **Criaturas & Marcos do Sonho Original:**
   - **Baleias Galácticas** (Bio-Fourier 3D + SegNext) emergindo das profundezas com splashes monumentais.
@@ -94,3 +99,5 @@
   - `Forte` (ondas de surf até `2,5 m`)
   - `Extremo` (`+3 m`)
   - `Tempestade` (grandes vagas até `15 m`, junto de chuva/relâmpagos quando decidido)
+- [ ] **LOD de Física & Ondas Distantes:** simplificar cálculos de onda e simulação de superfície longe da câmera durante tempestades (`15 m`) para manter estabilidade em iGPUs sem reduzir a qualidade visual de perto.
+- [ ] **Futuro Porte Mobile Nativo (pós-marcos no PC):** migrar o experimento Android WebView (`mobile/`) para Rust nativo (OpenGL ES 3.0 / Vulkan) com teto configurável de até `120 FPS`.

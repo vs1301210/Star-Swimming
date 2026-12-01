@@ -23,7 +23,7 @@ use raw_window_handle::HasWindowHandle;
 use renderer::{Renderer, Settings};
 use std::ffi::CString;
 use std::num::NonZeroU32;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
@@ -102,10 +102,42 @@ fn summarize(dts: &[f32], gpus: &[f32], cpus: &[f32]) -> String {
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FpsCap {
+    VSync,
+    Cap(u32),
+    UncappedBench,
+}
+
+impl FpsCap {
+    fn label(self) -> String {
+        match self {
+            FpsCap::VSync => "VSync".into(),
+            FpsCap::Cap(n) => format!("Cap {n}"),
+            FpsCap::UncappedBench => "Bench".into(),
+        }
+    }
+}
+
+const FPS_PRESETS: [FpsCap; 10] = [
+    FpsCap::VSync,
+    FpsCap::Cap(30),
+    FpsCap::Cap(45),
+    FpsCap::Cap(60),
+    FpsCap::Cap(75),
+    FpsCap::Cap(120),
+    FpsCap::Cap(144),
+    FpsCap::Cap(240),
+    FpsCap::Cap(360),
+    FpsCap::Cap(500),
+];
+
 struct App {
     bench_mode: bool,
     init_size: (u32, u32),
-    vsync_enabled: bool,
+    fps_preset_idx: usize,
+    fps_cap: FpsCap,
+    next_frame_deadline: Instant,
     window: Option<Window>,
     gl_surface: Option<Surface<WindowSurface>>,
     gl_ctx: Option<PossiblyCurrentContext>,
@@ -122,9 +154,10 @@ struct App {
     settings: Settings,
     keys: InputState,
     last_time: Instant,
+    elapsed_f64: f64,
     elapsed: f32,
     fps_frames: u32,
-    fps_accum: f32,
+    fps_accum: f64,
     smooth_fps: u32,
     bench: Option<BenchState>,
     snap_path: Option<String>,
@@ -171,10 +204,14 @@ impl App {
                 }
             }
         }
+        let now = Instant::now();
+        let init_elapsed = if snap_path.is_some() { 0.35 } else { 0.0 };
         Self {
             bench_mode,
             init_size,
-            vsync_enabled: !bench_mode,
+            fps_preset_idx: 0,
+            fps_cap: if bench_mode { FpsCap::UncappedBench } else { FpsCap::VSync },
+            next_frame_deadline: now,
             window: None,
             gl_surface: None,
             gl_ctx: None,
@@ -190,8 +227,9 @@ impl App {
             gamepad: GamepadReader::new(),
             settings: Settings::default(),
             keys: InputState::default(),
-            last_time: Instant::now(),
-            elapsed: if snap_path.is_some() { 0.35 } else { 0.0 },
+            last_time: now,
+            elapsed_f64: init_elapsed,
+            elapsed: init_elapsed as f32,
             fps_frames: 0,
             fps_accum: 0.0,
             smooth_fps: 60,
@@ -227,7 +265,19 @@ impl App {
         if let (Some(win), Some(ren)) = (&self.window, &self.renderer) {
             let theme = THEME_NAMES[self.settings.theme_mode.clamp(0, 5) as usize];
             let pad_tag = if self.gamepad.connected { " | Controle OK" } else { "" };
-            let vsync_tag = if self.vsync_enabled { "VSync" } else { "Livre" };
+            let cap_tag = match self.fps_cap {
+                FpsCap::VSync => {
+                    let hz = win
+                        .current_monitor()
+                        .and_then(|m| m.refresh_rate_millihertz())
+                        .map(|mhz| (mhz as f32 / 1000.0).round() as u32);
+                    match hz {
+                        Some(h) if h > 0 => format!("VSync {h}Hz"),
+                        _ => "VSync".into(),
+                    }
+                }
+                other => other.label(),
+            };
             let gpu_tag = if self.smooth_gpu_ms > 0.05 {
                 format!(" GPU {:.1}ms", self.smooth_gpu_ms)
             } else {
@@ -249,7 +299,7 @@ impl App {
             };
             win.set_title(&format!(
                 "Star Swimming v8.2 | {} fps ({}{}) [U] | Meio: {} | Mar: {} (~{:.2}m) (V) | Ceu: {} (1-6){}{}{}",
-                self.smooth_fps, vsync_tag, gpu_tag, domain_lbl, self.ocean.wind_preset.label(), wave_m, theme, skip_tag, flight_tag, pad_tag
+                self.smooth_fps, cap_tag, gpu_tag, domain_lbl, self.ocean.wind_preset.label(), wave_m, theme, skip_tag, flight_tag, pad_tag
             ));
         }
     }
@@ -385,16 +435,17 @@ impl ApplicationHandler for App {
                         self.update_title();
                     }
                     KeyCode::KeyU if down => {
-                        self.vsync_enabled = !self.vsync_enabled;
+                        self.fps_preset_idx = (self.fps_preset_idx + 1) % FPS_PRESETS.len();
+                        self.fps_cap = FPS_PRESETS[self.fps_preset_idx];
+                        self.next_frame_deadline = Instant::now();
                         if let (Some(surf), Some(ctx)) = (&self.gl_surface, &self.gl_ctx) {
-                            let iv = if self.vsync_enabled {
-                                SwapInterval::Wait(NonZeroU32::new(1).unwrap())
-                            } else {
-                                SwapInterval::DontWait
+                            let iv = match self.fps_cap {
+                                FpsCap::VSync => SwapInterval::Wait(NonZeroU32::new(1).unwrap()),
+                                FpsCap::Cap(_) | FpsCap::UncappedBench => SwapInterval::DontWait,
                             };
                             let _ = surf.set_swap_interval(ctx, iv);
                         }
-                        println!("[VSync] {}", if self.vsync_enabled { "ON (60 Hz)" } else { "OFF (FPS Livre)" });
+                        println!("[FPS] Limite alterado para: {}", self.fps_cap.label());
                         self.update_title();
                     }
                     KeyCode::KeyF | KeyCode::F11 if down => {
@@ -432,10 +483,13 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 let cpu_t0 = Instant::now();
                 let now = Instant::now();
-                let wall_dt = (now - self.last_time).as_secs_f32().max(0.0001);
-                let dt = wall_dt.clamp(0.001, 0.05);
+                // True high-precision f64 delta time (NO 1 ms lower floor -> 100% real-time speed even at 500–3000 FPS!)
+                let wall_dt_f64 = (now - self.last_time).as_secs_f64().max(1e-7);
+                let dt_f64 = wall_dt_f64.min(0.05);
+                let dt = dt_f64 as f32;
                 self.last_time = now;
-                self.elapsed += dt;
+                self.elapsed_f64 += dt_f64;
+                self.elapsed = self.elapsed_f64 as f32;
 
                 // Automated 4-phase realistic gameplay benchmark (--bench):
                 // 1) HopHopMirror (breach + continuous Water-Skipping splashes in Ondas 1.5m!)
@@ -660,12 +714,31 @@ impl ApplicationHandler for App {
                 }
 
                 self.fps_frames += 1;
-                self.fps_accum += wall_dt;
+                self.fps_accum += wall_dt_f64;
                 if self.fps_accum >= 0.35 {
-                    self.smooth_fps = (self.fps_frames as f32 / self.fps_accum).round() as u32;
+                    self.smooth_fps = ((self.fps_frames as f64) / self.fps_accum).round() as u32;
                     self.fps_frames = 0;
                     self.fps_accum = 0.0;
                     self.update_title();
+                }
+
+                // Hybrid precision Frame Pacer (sleep + short spin-wait) when a numeric FPS cap (30..500) is active.
+                // Keeps dedicated GPUs (RX 6600 / RTX 4090) cool and quiet instead of running 98% at 3000 FPS!
+                if let FpsCap::Cap(target_fps) = self.fps_cap {
+                    let frame_dur = Duration::from_secs_f64(1.0 / (target_fps as f64));
+                    self.next_frame_deadline += frame_dur;
+                    let after_swap = Instant::now();
+                    if after_swap > self.next_frame_deadline + frame_dur * 2 {
+                        self.next_frame_deadline = after_swap;
+                    } else {
+                        while let Some(rem) = self.next_frame_deadline.checked_duration_since(Instant::now()) {
+                            if rem > Duration::from_micros(2500) {
+                                std::thread::sleep(rem - Duration::from_micros(2000));
+                            } else {
+                                std::hint::spin_loop();
+                            }
+                        }
+                    }
                 }
 
                 if exit_after_bench {

@@ -23,7 +23,9 @@ Thumbs.db
 desktop.ini
 *.log
 
-# Rust native build artifacts (target/ and dist/ are regenerated via cargo build --release)
+# Rust native & Android mobile test build artifacts
 native/target/
 native/dist/
+mobile/android/build/
+mobile/dist/
 

@@ -285,6 +285,12 @@ pub struct Renderer {
     last_vol_update: f32,
     time_in_under: f32,
     pde_active_timer: f32,
+    /// Fixed 120 Hz accumulator for Wave PDE & Oil Feedback (100% framerate-independent from 30..500+ FPS!)
+    pde_accum: f32,
+    pde_dx: f32,
+    pde_dz: f32,
+    pde_splash_imp: f32,
+    pde_splash_rad: f32,
     last_sky_update: f32,
     sky_slice: i32,
     pub force_sky_refresh: bool,
@@ -437,6 +443,11 @@ impl Renderer {
             last_vol_update: -10.0,
             time_in_under: 0.0,
             pde_active_timer: 2.0,
+            pde_accum: 0.0,
+            pde_dx: 0.0,
+            pde_dz: 0.0,
+            pde_splash_imp: 0.0,
+            pde_splash_rad: 0.018,
             last_sky_update: -10.0,
             sky_slice: 0,
             force_sky_refresh: true,
@@ -598,48 +609,76 @@ impl Renderer {
         gl.disable(glow::BLEND);
         gl.bind_vertex_array(Some(self.empty_vao));
 
-        // PASS 1 & 2: Wave PDE + MilkDrop Oil Feedback (hibernates after 6s calm/deep!)
+        // PASS 1 & 2: Wave PDE + MilkDrop Oil Feedback (Fixed 120 Hz timestep, hibernates after 6s calm/deep!)
+        // Accumulates fish displacement & splash impulse across high-FPS frames so 30, 60, 144, and 500 FPS
+        // produce 100% identical ripple speed and MilkDrop oil flow!
+        self.pde_dx += dx_world;
+        self.pde_dz += dz_world;
+        if fish.splash_impulse.abs() > self.pde_splash_imp.abs() {
+            self.pde_splash_imp = fish.splash_impulse;
+            self.pde_splash_rad = fish.splash_radius;
+        }
         if self.pde_active_timer > 0.0 {
-            gl.use_program(Some(self.prog_wave));
-            gl.viewport(0, 0, SIM_RES, SIM_RES);
-            u2f(gl, self.prog_wave, "uTexel", 1.0 / SIM_RES as f32, 1.0 / SIM_RES as f32);
-            u1f(gl, self.prog_wave, "uFishHeight", fish.pos[1]);
-            u1f(gl, self.prog_wave, "uFishSpeed", fish.speed);
-            u1f(gl, self.prog_wave, "uTime", elapsed);
+            const PDE_STEP: f32 = 1.0 / 120.0;
+            self.pde_accum = (self.pde_accum + dt).min(PDE_STEP * 4.0);
+            let mut steps: i32 = 0;
+            if self.pde_accum >= PDE_STEP {
+                let step_dx = self.pde_dx;
+                let step_dz = self.pde_dz;
+                let step_imp = self.pde_splash_imp;
+                let step_rad = self.pde_splash_rad;
+                self.pde_dx = 0.0;
+                self.pde_dz = 0.0;
+                self.pde_splash_imp = 0.0;
 
-            for step in 0..2 {
-                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.wave_b.fbo));
-                gl.active_texture(glow::TEXTURE0);
-                gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex));
-                u1i(gl, self.prog_wave, "uWavePrev", 0);
-                u2f(
-                    gl, self.prog_wave, "uWorldDelta",
-                    if step == 0 { dx_world / WAVE_WORLD_SIZE } else { 0.0 },
-                    if step == 0 { dz_world / WAVE_WORLD_SIZE } else { 0.0 },
-                );
-                u1f(gl, self.prog_wave, "uSplashImpulse", if step == 0 { fish.splash_impulse } else { 0.0 });
-                u1f(gl, self.prog_wave, "uSplashRadius", fish.splash_radius);
-                gl.draw_arrays(glow::TRIANGLES, 0, 3);
-                std::mem::swap(&mut self.wave_a, &mut self.wave_b);
-            }
-
-            if cam_above || self.time_in_under < HIBERNATE_DELAY_SEC {
-                gl.use_program(Some(self.prog_oil));
-                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.oil_b.fbo));
+                gl.use_program(Some(self.prog_wave));
                 gl.viewport(0, 0, SIM_RES, SIM_RES);
-                gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.oil_a.tex));  u1i(gl, self.prog_oil, "uPrevOil", 0);
-                gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_oil, "uWaveTex", 1);
-                u2f(gl, self.prog_oil, "uTexel", 1.0 / SIM_RES as f32, 1.0 / SIM_RES as f32);
-                u2f(gl, self.prog_oil, "uWorldDelta", dx_world / WAVE_WORLD_SIZE, dz_world / WAVE_WORLD_SIZE);
-                u1f(gl, self.prog_oil, "uTime", elapsed);
-                u1f(gl, self.prog_oil, "uDt", dt);
-                u1f(gl, self.prog_oil, "uFishHeight", fish.pos[1]);
-                u1f(gl, self.prog_oil, "uFishSpeed", fish.speed);
-                u1f(gl, self.prog_oil, "uOilStrength", settings.oil_strength);
-                gl.draw_arrays(glow::TRIANGLES, 0, 3);
-                std::mem::swap(&mut self.oil_a, &mut self.oil_b);
+                u2f(gl, self.prog_wave, "uTexel", 1.0 / SIM_RES as f32, 1.0 / SIM_RES as f32);
+                u1f(gl, self.prog_wave, "uFishHeight", fish.pos[1]);
+                u1f(gl, self.prog_wave, "uFishSpeed", fish.speed);
+                u1f(gl, self.prog_wave, "uTime", elapsed);
+
+                while self.pde_accum >= PDE_STEP && steps < 4 {
+                    gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.wave_b.fbo));
+                    gl.active_texture(glow::TEXTURE0);
+                    gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex));
+                    u1i(gl, self.prog_wave, "uWavePrev", 0);
+                    u2f(
+                        gl, self.prog_wave, "uWorldDelta",
+                        if steps == 0 { step_dx / WAVE_WORLD_SIZE } else { 0.0 },
+                        if steps == 0 { step_dz / WAVE_WORLD_SIZE } else { 0.0 },
+                    );
+                    u1f(gl, self.prog_wave, "uSplashImpulse", if steps == 0 { step_imp } else { 0.0 });
+                    u1f(gl, self.prog_wave, "uSplashRadius", step_rad);
+                    gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                    std::mem::swap(&mut self.wave_a, &mut self.wave_b);
+                    self.pde_accum -= PDE_STEP;
+                    steps += 1;
+                }
+
+                if cam_above || self.time_in_under < HIBERNATE_DELAY_SEC {
+                    let oil_dt = (steps as f32) * PDE_STEP;
+                    gl.use_program(Some(self.prog_oil));
+                    gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.oil_b.fbo));
+                    gl.viewport(0, 0, SIM_RES, SIM_RES);
+                    gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.oil_a.tex));  u1i(gl, self.prog_oil, "uPrevOil", 0);
+                    gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_oil, "uWaveTex", 1);
+                    u2f(gl, self.prog_oil, "uTexel", 1.0 / SIM_RES as f32, 1.0 / SIM_RES as f32);
+                    u2f(gl, self.prog_oil, "uWorldDelta", step_dx / WAVE_WORLD_SIZE, step_dz / WAVE_WORLD_SIZE);
+                    u1f(gl, self.prog_oil, "uTime", elapsed);
+                    u1f(gl, self.prog_oil, "uDt", oil_dt);
+                    u1f(gl, self.prog_oil, "uFishHeight", fish.pos[1]);
+                    u1f(gl, self.prog_oil, "uFishSpeed", fish.speed);
+                    u1f(gl, self.prog_oil, "uOilStrength", settings.oil_strength);
+                    gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                    std::mem::swap(&mut self.oil_a, &mut self.oil_b);
+                }
             }
         } else {
+            self.pde_accum = 0.0;
+            self.pde_dx = 0.0;
+            self.pde_dz = 0.0;
+            self.pde_splash_imp = 0.0;
             self.pde_hibernated_frames += 1;
         }
 
