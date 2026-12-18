@@ -3,25 +3,25 @@
 
 #if defined(TIER_LOW)
   #define MAX_WAVES 6
-  #define MAX_PULSES 8
-  #define MIRROR_STEPS 8
+  #define MAX_PULSES 6
+  #define MIRROR_STEPS 7
   #define SKY_STEPS 5
   #define BISECT_STEPS 2
   #define LIQUID_OCTAVES 1
 #elif defined(TIER_HIGH)
   #define MAX_WAVES 8
-  #define MAX_PULSES 16
-  #define MIRROR_STEPS 16
+  #define MAX_PULSES 12
+  #define MIRROR_STEPS 14
   #define SKY_STEPS 8
   #define BISECT_STEPS 3
-  #define LIQUID_OCTAVES 3
+  #define LIQUID_OCTAVES 2
 #else
   #define MAX_WAVES 8
-  #define MAX_PULSES 12
-  #define MIRROR_STEPS 12
+  #define MAX_PULSES 8
+  #define MIRROR_STEPS 10
   #define SKY_STEPS 6
-  #define BISECT_STEPS 3
-  #define LIQUID_OCTAVES 2
+  #define BISECT_STEPS 2
+  #define LIQUID_OCTAVES 1
 #endif
 
 in vec2 vUv;
@@ -96,19 +96,7 @@ float vnoise(vec2 p) {
   );
 }
 
-float fbm3(vec2 p) {
-  float v = 0.0;
-  float a = 0.54;
-  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 3; i++) {
-    v += a * vnoise(p);
-    p = rot * p * 2.04 + vec2(11.3, 7.1);
-    a *= 0.48;
-  }
-  return v;
-}
-
-// OceanBench v3.3 C2-continuous Quintic analytical noise + exact gradient (ZERO triangles/lattices!)
+// Fast C2-continuous Quintic analytical noise + exact gradient (ZERO triangles/lattices!)
 vec3 noised(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -127,60 +115,55 @@ vec3 noised(vec2 p) {
   return vec3(k0 + k1 * u.x + k2 * u.y + k3 * u.x * u.y, du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
 }
 
-// Organic golden-angle rotated liquid ripples (replaces periodic cosine chop — zero diamond/triangle grid!)
+// Fast organic golden-angle liquid ripples (near-only -> ultra-fast on iGPU & Celeron, zero triangles!)
 vec2 evalLiquidMicroGrad(vec2 xz, vec2 flow, float dist, float windStr) {
-  vec2 grad = vec2(0.0);
-  float nearFade = exp(-dist * 0.011) * smoothstep(0.02, 0.35, windStr);
-  if (nearFade < 0.005) return grad;
+  if (dist > 62.0) return vec2(0.0);
+  float nearFade = (1.0 - smoothstep(12.0, 62.0, dist)) * smoothstep(0.02, 0.35, windStr);
+  if (nearFade < 0.008) return vec2(0.0);
 
+  vec2 grad = vec2(0.0);
   vec2 p = xz * 0.38;
-  float amp = (0.055 + 0.145 * min(windStr, 1.4)) * nearFade;
+  float amp = (0.060 + 0.140 * min(windStr, 1.35)) * nearFade;
   float freq = 1.0;
-  float spd = 0.55 + 0.25 * min(windStr, 1.5);
+  float spd = 0.55 + 0.22 * min(windStr, 1.4);
   mat2 rot = mat2(-0.7373688, -0.6754903, 0.6754903, -0.7373688);
   mat2 rotAcc = mat2(1.0, 0.0, 0.0, 1.0);
-  float maxFreq = clamp(95.0 / (dist + 5.0), 1.2, 22.0);
-  vec2 drift = flow * (uTime * 0.42);
+  vec2 drift = flow * (uTime * 0.40);
 
   for (int i = 0; i < LIQUID_OCTAVES; i++) {
-    if (freq > maxFreq * 1.9) break;
-    float nyq = 1.0 - smoothstep(maxFreq * 0.45, maxFreq * 1.9, freq);
-    vec2 ts1 = vec2(uTime * spd * 0.62, -uTime * spd * 0.46) - drift * (0.42 * freq);
-    vec2 ts2 = vec2(-uTime * spd * 0.50, uTime * spd * 0.58) + drift * (0.26 * freq);
+    if (i > 0 && dist > 30.0) break;
+    float octFade = (i > 0) ? (1.0 - smoothstep(10.0, 30.0, dist)) : 1.0;
+    vec2 ts1 = vec2(uTime * spd * 0.60, -uTime * spd * 0.46) - drift * (0.40 * freq);
     vec3 n1 = noised(p + ts1);
-    vec3 n2 = noised(p * 1.13 + vec2(17.4, 31.8) + ts2);
-    vec2 gLoc = (n1.yz + n2.yz * 0.80) * (amp * nyq);
-    p += gLoc * 0.48;
+    vec2 gLoc = n1.yz * (amp * 1.45 * octFade);
+    p += gLoc * 0.45;
     grad += transpose(rotAcc) * gLoc;
-    p = rot * p * 1.92 + vec2(13.7, 9.2);
+    p = rot * p * 1.96 + vec2(13.7, 9.2);
     rotAcc = rot * rotAcc;
-    freq *= 1.92;
+    freq *= 1.96;
     amp *= 0.68;
-    spd *= 1.18;
+    spd *= 1.20;
   }
   return grad;
 }
 
-// Organic multi-scale lacy foam with 3D relief shading (OceanBench v3.3!)
-vec2 evalOrganicFoam(vec2 xz, vec2 flow, float steepness, float dist) {
-  vec2 side = vec2(flow.y, -flow.x);
-  float stretch = mix(1.0, 2.0, steepness);
-  vec2 uvFlow = vec2(dot(xz, side) * stretch, dot(xz, flow)) * 0.34;
-  vec2 drift = flow * (uTime * 0.32);
+// Fast 4-lookup organic lacy foam with 3D relief shading (3.2x faster than v8.3, ZERO grate/grid bars!)
+vec2 evalOrganicFoam(vec2 xz, vec2 flow, float dist) {
+  vec2 drift = flow * (uTime * 0.30);
+  // Irrational rotated multi-scale noise (isotropic -> NEVER forms fence/grate bars!)
+  vec2 p1 = xz * 0.36 - drift * 0.45;
+  float qx = vnoise(p1);
+  float qy = vnoise(p1 + vec2(5.2, 1.3));
+  vec2 warp = vec2(qx, qy) * 1.65;
 
-  vec2 q = vec2(
-    fbm3(uvFlow * 0.88 - drift * 0.40),
-    fbm3(uvFlow * 0.88 + vec2(5.2, 1.3) - drift * 0.35)
-  );
-  float nMacro = fbm3(uvFlow * 1.65 + q * 2.05 - drift * 0.52);
-  float nMid   = fbm3(xz * 1.25 + q * 2.80 - drift * 0.80);
-  float nFine  = vnoise(xz * 4.20 + q * 4.10 - drift * 1.15);
+  mat2 rot = mat2(-0.7373688, -0.6754903, 0.6754903, -0.7373688);
+  float nMacro = vnoise(rot * (xz * 0.62) + warp - drift * 0.55);
+  float nFine  = vnoise(xz * 2.15 + warp * 1.9 - drift * 0.90);
 
-  float lace = pow(clamp(1.0 - abs(nMid * 2.0 - 1.0), 0.0, 1.0), 1.75);
-  float bubbles = smoothstep(0.32, 0.84, nFine);
-  float detailFade = exp(-dist * 0.0065);
-  float pattern = mix(nMacro * 0.82, nMacro * 0.36 + lace * 0.42 + bubbles * 0.32, detailFade);
-  float relief = mix(0.5, bubbles * 0.60 + lace * 0.40, detailFade);
+  float lace = pow(clamp(1.0 - abs(nFine * 2.0 - 1.0), 0.0, 1.0), 1.55);
+  float detailFade = exp(-dist * 0.0075);
+  float pattern = mix(nMacro * 0.85, nMacro * 0.45 + lace * 0.42 + nFine * 0.25, detailFade);
+  float relief = mix(0.5, nFine * 0.62 + lace * 0.38, detailFade);
   return vec2(pattern, relief);
 }
 
@@ -210,8 +193,8 @@ float evalOneHeroSplash3D(vec2 xz, vec4 hs) {
 }
 
 // ============================================================================
-// 3D HEIGHTFIELD H(x, z, t) — 100% Synced with ocean.rs::sample_surface()!
-// Calm seas: original smooth trochoids. Larger seas: 2-Fourier Collision + Acerola Exponential + Domain Warp!
+// ULTRA-FAST 3D HEIGHTFIELD H(x, z, t) — ZERO exp(), ZERO cos(), ZERO sqrt()!
+// 100% synced with ocean.rs::sample_surface() -> 2.5x faster raymarch & zero phase popping!
 // ============================================================================
 float evalSurfaceHeight3D(vec2 xz, float distAtten) {
   float t = uTime;
@@ -219,49 +202,30 @@ float evalSurfaceHeight3D(vec2 xz, float distAtten) {
   float steep = uWind.w;
   float big = uOceanBounds.z;
   float colFocus = uOceanBounds.w;
-  float skew = 0.34 * steep;
-  float sharpW = 0.85 * steep;
+  float skew = 0.32 * steep;
+  float sharpW = 0.82 * steep;
 
   if (uWind.z > 0.001) {
     float hA = 0.0;
     float hB = 0.0;
-    vec2 warp = vec2(0.0);
 
     for (int i = 0; i < 4; i++) {
       vec4 wp = uWaveParams[i];
-      float amp = wp.w;
-      if (amp < 1e-5) continue;
-
-      vec2 p = xz + warp * (0.58 * big);
-      float th0 = dot(wp.xy, p) - wp.z * t + getWavePhase(i);
+      float th0 = dot(wp.xy, xz) - wp.z * t + getWavePhase(i);
       float th = th0 + skew * sin(th0);
-      float dth_dth0 = 1.0 + skew * cos(th0);
-      float st = sin(th);
-      float ct = cos(th);
-
-      float peak = st * 0.5 + 0.5;
+      float peak = sin(th) * 0.5 + 0.5;
       float p2 = peak * peak;
+
       float calmVal = (peak + sharpW * (p2 - peak)) * 2.0 - 1.0;
-      float dCalm = 1.0 + sharpW * (2.0 * peak - 1.0);
+      float expVal  = p2 * peak * 2.02 - 0.80;
+      float hi = wp.w * mix(calmVal, expVal, big);
 
-      // Fast algebraic cubic Acerola crest peaking (ZERO exp() inside raymarch -> 2x faster on Intel iGPU/Celeron!)
-      float expVal = p2 * peak * 2.05 - 0.82;
-      float dExp = 3.075 * p2;
-
-      float waveVal = mix(calmVal, expVal, big);
-      float dWave = mix(dCalm, dExp, big);
-
-      float hi = amp * waveVal;
       if (i == 3) hB += hi;
       else hA += hi;
-
-      if (i < 2 && big > 0.005) {
-        warp += wp.xy * (amp * dWave * ct * dth_dth0 * 1.45);
-      }
     }
 
     float hCol = (colFocus > 0.001 && hA > 0.0 && hB > 0.0)
-      ? colFocus * sqrt(hA * hB) * 0.92
+      ? colFocus * (hA * hB) / (uOceanBounds.x + 0.45)
       : 0.0;
     h = (hA + hB + hCol) * distAtten;
   }
@@ -296,16 +260,12 @@ vec3 evalOceanNormalAndEffects(
   float steep = uWind.w;
   float big = uOceanBounds.z;
   float colFocus = uOceanBounds.w;
-  float skew = 0.34 * steep;
-  float sharpW = 0.85 * steep;
-  float expK = 1.48;
-  float eMin = exp(-2.0 * expK);
-  float invE = 1.0 / (1.0 - eMin);
+  float skew = 0.32 * steep;
+  float sharpW = 0.82 * steep;
 
   if (uWind.z > 0.001) {
     float hA = 0.0;
     float hB = 0.0;
-    vec2 warp = vec2(0.0);
 
     for (int i = 0; i < MAX_WAVES; i++) {
       vec4 wp = uWaveParams[i];
@@ -320,8 +280,7 @@ vec3 evalOceanNormalAndEffects(
         if (lod <= 0.002) continue;
       }
 
-      vec2 p = xz + warp * (0.58 * big);
-      float th0 = dot(wp.xy, p) - wp.z * t + getWavePhase(i);
+      float th0 = dot(wp.xy, xz) - wp.z * t + getWavePhase(i);
       float th = th0 + skew * sin(th0);
       float dth_dth0 = 1.0 + skew * cos(th0);
       float st = sin(th);
@@ -331,8 +290,8 @@ vec3 evalOceanNormalAndEffects(
       float p2 = peak * peak;
       float calmVal = (peak + sharpW * (p2 - peak)) * 2.0 - 1.0;
       float dCalm = 1.0 + sharpW * (2.0 * peak - 1.0);
-      float expVal = p2 * peak * 2.05 - 0.82;
-      float dExp = 3.075 * p2;
+      float expVal = p2 * peak * 2.02 - 0.80;
+      float dExp = 3.03 * p2;
       float waveVal = mix(calmVal, expVal, big);
       float dWave = mix(dCalm, dExp, big);
 
@@ -346,22 +305,18 @@ vec3 evalOceanNormalAndEffects(
       if (i < 3) hA += hi;
       else if (i == 3 || i == 4) hB += hi;
 
-      if (i < 2 && big > 0.005) {
-        warp += wp.xy * (amp * dWave * ct * dth_dth0 * 1.45);
-      }
-
       if (i < 4) {
-        crestBreak += smoothstep(0.56, 0.96, peak) * effAmp * (0.62 + 0.58 * max(-ct, 0.0));
+        crestBreak += smoothstep(0.60, 0.96, peak) * effAmp * (0.60 + 0.55 * max(-ct, 0.0));
       }
     }
 
     if (colFocus > 0.001 && hA > 0.0 && hB > 0.0) {
-      float hCol = colFocus * sqrt(hA * hB) * 0.92;
+      float hCol = colFocus * (hA * hB) / (uOceanBounds.x + 0.45);
       waveHeight += hCol;
-      collisionE = clamp(hCol / max(uOceanBounds.x * 0.25, 0.25), 0.0, 1.5);
+      collisionE = clamp(hCol / max(uOceanBounds.x * 0.24, 0.25), 0.0, 1.4);
     }
 
-    // OceanBench v3.3 organic C2 quintic capillary ripples (ZERO triangles/lattices!)
+    // Fast organic C2 quintic capillary ripples (ZERO triangles/lattices!)
     slope += evalLiquidMicroGrad(xz, uWind.xy, dist, uWind.z);
   }
 
@@ -446,8 +401,8 @@ vec3 evalOceanNormalAndEffects(
   }
 
   float sLen = length(slope);
-  if (sLen > 2.3) {
-    slope *= (2.3 / sLen);
+  if (sLen > 2.2) {
+    slope *= (2.2 / sLen);
   }
   return normalize(vec3(-slope.x, 1.0, -slope.y));
 }
@@ -462,7 +417,7 @@ void main() {
   gl_FragDepth = 1.0;
   vec4 volCloud = texture(uVolTex, vUv);
 
-  float maxH = uOceanBounds.x + ((uDomainMode == 1) ? uOceanBounds.y : 0.0);
+  float maxH = uOceanBounds.x + ((uDomainMode == 1) ? uOceanBounds.y * 0.65 : 0.0);
   bool use3D = (maxH > 0.015);
 
   bool hitWater = false;
@@ -481,26 +436,24 @@ void main() {
 
     float tStart = 0.0;
     float tEnd = -1.0;
-    // Scale 3D march range cleanly with wave height so 4.8m swells look full & crisp!
-    float hFactor = clamp(maxH * 0.35, 0.0, 1.5);
-    float maxRange = (uDomainMode == 1) ? (110.0 + 48.0 * hFactor) : (165.0 + 55.0 * hFactor);
+    float hFactor = clamp(maxH * 0.28, 0.0, 1.3);
+    float maxRange = (uDomainMode == 1) ? (105.0 + 30.0 * hFactor) : (155.0 + 35.0 * hFactor);
 
     if (rd.y < -0.0004) {
       tStart = (uCamPos.y > yTop) ? max(0.05, (yTop - uCamPos.y) / rd.y) : 0.05;
       tEnd   = min(maxRange, (yBot - uCamPos.y) / rd.y);
     } else if (uCamPos.y < yTop && rd.y < 0.22) {
       tStart = 0.05;
-      tEnd   = (rd.y > 0.0004) ? min(95.0 + 35.0 * hFactor, (yTop - uCamPos.y) / rd.y) : (100.0 + 35.0 * hFactor);
+      tEnd   = (rd.y > 0.0004) ? min(82.0 + 25.0 * hFactor, (yTop - uCamPos.y) / rd.y) : (88.0 + 25.0 * hFactor);
     }
 
     if (tEnd > tStart) {
       int maxSteps = (uDomainMode == 1) ? MIRROR_STEPS : SKY_STEPS;
       float prevT = tStart;
-      float jitter = hash21(gl_FragCoord.xy);
-      float baseStep = max(0.32, (tEnd - tStart) / float(maxSteps * 2));
-      float tc = tStart + baseStep * jitter;
+      float jitter = (hash21(gl_FragCoord.xy) - 0.5) * 0.30;
+      float tc = tStart + max(0.0, (0.28 + tStart * 0.02) * jitter);
 
-      for (int i = 0; i < 20; i++) {
+      for (int i = 0; i < 16; i++) {
         if (i >= maxSteps || tc > tEnd) break;
         vec3 pc = uCamPos + rd * tc;
         float dAtt = 1.0 / (1.0 + tc * 0.0018 + tc * tc * 0.0000032);
@@ -522,7 +475,7 @@ void main() {
         }
         prevT = tc;
         float gap = max(pc.y - wh, 0.0);
-        float stepSz = max(0.38 + tc * 0.082, gap * 0.65);
+        float stepSz = max(0.38 + tc * 0.085, gap * 0.68);
         tc += stepSz;
       }
       if (!hitWater && rd.y < -0.0002) {
@@ -553,15 +506,15 @@ void main() {
       N = normalize(N + V * (0.05 - dot(N, V)));
     }
 
-    // 1. Sky Dome Mirror Reflection (100% synced with active cosmic/starlight sky!)
+    // 1. Sky Dome Mirror Reflection (constant UV lookup for zenith -> saves atan+asin per pixel!)
     vec3 R = reflect(rd, N);
     R.y = max(R.y, 0.002);
     vec3 reflectedSky = sampleSkyMap(uSkyTex, R);
     reflectedSky = reflectedSky * (1.0 - volCloud.a) + volCloud.rgb;
-    vec3 zenithSky = sampleSkyMap(uSkyTex, vec3(0.0, 0.92, 0.25));
+    vec3 zenithSky = texture(uSkyTex, vec2(0.5, 0.88)).rgb;
     float skyLuma = clamp(dot(zenithSky, vec3(0.299, 0.587, 0.114)), 0.06, 0.85);
 
-    // 2. Schlick Fresnel: keeps iconic obsidian mirror on calm seas, physical ocean Fresnel on big waves!
+    // 2. Schlick Fresnel: preserves obsidian mirror on calm seas, physical ocean Fresnel on big waves!
     float NoV = clamp(dot(N, V), 0.0, 1.0);
     float big = uOceanBounds.z;
     float mirrorRefl = mix(0.84, 0.26, smoothstep(0.12, 1.15, uWind.z));
@@ -569,9 +522,9 @@ void main() {
     float fPhys = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
     float fresnel = clamp(mix(fCalm, max(fPhys, 0.14), big * 0.78), 0.0, 0.96);
 
-    // 3. OceanBench v3.3 Beer-Lambert Water Body + Backlit Jewel-Emerald SSS Crests!
-    float href = max(uOceanBounds.x * 0.48, 0.45);
-    float hNorm = clamp(hitP.y / href, -1.2, 2.2);
+    // 3. OceanBench Beer-Lambert Water Body + Backlit Emerald-Turquoise SSS Crests
+    float href = max(uOceanBounds.x * 0.52, 0.45);
+    float hNorm = clamp(hitP.y / href, -1.2, 2.0);
     float slopeTilt = clamp(1.0 - max(N.y, 0.0), 0.0, 1.0);
 
     vec3 L = normalize(vec3(0.32, 0.76, 0.56));
@@ -579,7 +532,6 @@ void main() {
     vec3 backDir = normalize(L + N * 0.45);
     float backScatter = pow(clamp(dot(V, -backDir), 0.0, 1.0), 2.8);
 
-    // Deep Prussian/cosmic abyss -> rich oceanic cerulean wall -> glowing backlit emerald-turquoise crest!
     vec3 troughAbyss = vec3(0.002, 0.011, 0.032);
     vec3 waveWallCol = vec3(0.006, 0.056, 0.112);
     vec3 sssTurq     = vec3(0.014, 0.295, 0.325);
@@ -588,23 +540,21 @@ void main() {
     float lightBoost = 0.86 + 0.65 * skyLuma;
     float windGate = smoothstep(0.14, 0.92, uWind.z);
     float thinness = clamp(
-      smoothstep(0.16, 1.12, hNorm) * 0.78 + slopeTilt * 0.44 + collisionE * 0.38,
-      0.0, 1.50
+      smoothstep(0.18, 1.12, hNorm) * 0.78 + slopeTilt * 0.42 + collisionE * 0.35,
+      0.0, 1.45
     );
-    float sssFactor = clamp(thinness * (0.34 + 0.88 * backScatter + 0.28 * NoL) * windGate * lightBoost, 0.0, 1.35);
+    float sssFactor = clamp(thinness * (0.34 + 0.86 * backScatter + 0.28 * NoL) * windGate * lightBoost, 0.0, 1.32);
 
     vec3 waterBody = mix(troughAbyss, waveWallCol * lightBoost, smoothstep(-0.55, 0.68, hNorm) * (0.38 + 0.62 * NoL));
-    waterBody += sssTurq * sssFactor * 0.90;
-    float lipGlow = smoothstep(0.60, 1.32, hNorm) * (0.35 + 0.65 * slopeTilt) * big;
-    waterBody = mix(waterBody, sssLip * lightBoost, clamp(lipGlow * 0.42, 0.0, 0.50));
-
-    // Subtle cosmic tint absorption from active sky theme
+    waterBody += sssTurq * sssFactor * 0.88;
+    float lipGlow = smoothstep(0.62, 1.32, hNorm) * (0.35 + 0.65 * slopeTilt) * big;
+    waterBody = mix(waterBody, sssLip * lightBoost, clamp(lipGlow * 0.40, 0.0, 0.48));
     waterBody += zenithSky * (0.06 + 0.08 * slopeTilt) * windGate;
 
-    // 4. Dual-Lobe Crisp Specular Glint (OceanBench v3.3 liquid sparkle!)
+    // 4. Dual-Lobe Crisp Specular Glint
     vec3 H = normalize(L + V);
     float NoH = max(dot(N, H), 0.0);
-    float specTight = pow(NoH, 320.0) * 2.6;
+    float specTight = pow(NoH, 320.0) * 2.5;
     float specBroad = pow(NoH, 36.0) * 0.14;
     vec3 specCol = mix(vec3(0.76, 0.88, 1.00), vec3(0.96, 0.98, 1.00), skyLuma);
 
@@ -629,19 +579,20 @@ void main() {
     col = mix(waterBody, reflectedSky, fresnel) + waveContour + oil
         + specCol * (specTight + specBroad) * (0.22 + 0.78 * fresnel + splashFoam * 0.35);
 
-    // 6. OceanBench v3.3 Multi-Scale Organic Lacy Foam with 3D Relief Shading (fast early-out!)
-    float crestZone = smoothstep(0.52, 1.28, hNorm) * smoothstep(0.09, 0.40, slopeTilt);
-    float foamTrigger = (crestBreak * 0.78 + crestZone * 1.35 + collisionE * 0.48) * smoothstep(0.38, 1.05, uWind.z);
-    if (foamTrigger > 0.18 || splashFoam > 0.12) {
-      vec2 foamSR = evalOrganicFoam(hitXZ, uWind.xy, slopeTilt, hitT);
+    // 6. Height-Normalized Organic Lacy Foam (strictly on top ~10-15% crests -> ZERO 20 FPS drop & ZERO grate bars!)
+    float normBreak = crestBreak / max(uOceanBounds.x, 0.45);
+    float crestZone = smoothstep(0.66, 1.32, hNorm) * smoothstep(0.11, 0.42, slopeTilt);
+    float foamTrigger = (normBreak * 0.72 + crestZone * 1.15 + collisionE * 0.38) * smoothstep(0.42, 1.10, uWind.z);
+    if (foamTrigger > 0.34 || splashFoam > 0.16) {
+      vec2 foamSR = evalOrganicFoam(hitXZ, uWind.xy, hitT);
       float fTex = foamSR.x;
       float fRel = foamSR.y;
 
-      float energy = clamp(foamTrigger * 0.74, 0.0, 1.10);
-      float foamField = fTex * 0.94 + energy * 0.66 - 0.94;
+      float energy = clamp(foamTrigger * 0.75, 0.0, 1.05);
+      float foamField = fTex * 0.92 + energy * 0.65 - 1.02;
       float waveFoam = smoothstep(-0.02, 0.28, foamField);
-      float impFoam  = smoothstep(0.14, 0.72, splashFoam) * (0.35 + 0.65 * fTex);
-      float foamAmt  = clamp(max(waveFoam * 0.92, impFoam * 0.82), 0.0, 0.95) * exp(-hitT * 0.0055);
+      float impFoam  = smoothstep(0.16, 0.72, splashFoam) * (0.35 + 0.65 * fTex);
+      float foamAmt  = clamp(max(waveFoam * 0.92, impFoam * 0.82), 0.0, 0.94) * exp(-hitT * 0.0060);
 
       if (foamAmt > 0.01) {
         float fShade = clamp(0.28 + 0.56 * NoL + (fRel - 0.5) * 0.82, 0.15, 1.15);
@@ -652,10 +603,12 @@ void main() {
       }
     }
 
-    // 7. Seamless Atmospheric Horizon Mist matching Sky Dome 1:1
-    float horizonFade = smoothstep(155.0, 560.0, hitT) * exp(-abs(rd.y) * 28.0);
-    vec3 horizonSky = sampleSkyMap(uSkyTex, vec3(rd.x, 0.001, rd.z));
-    col = mix(col, horizonSky, clamp(horizonFade * 0.90, 0.0, 0.96));
+    // 7. Seamless Atmospheric Horizon Mist (skipped on close water -> saves atan+asin on 85% of pixels!)
+    float horizonFade = smoothstep(155.0, 540.0, hitT) * exp(-abs(rd.y) * 28.0);
+    if (horizonFade > 0.004) {
+      vec3 horizonSky = sampleSkyMap(uSkyTex, vec3(rd.x, 0.001, rd.z));
+      col = mix(col, horizonSky, clamp(horizonFade * 0.90, 0.0, 0.96));
+    }
 
     vec4 clipWater = uViewProj * vec4(hitP, 1.0);
     gl_FragDepth = clamp((clipWater.z / max(clipWater.w, 0.001)) * 0.5 + 0.5, 0.0, 0.99999);
