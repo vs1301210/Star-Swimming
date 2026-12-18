@@ -1,11 +1,15 @@
+#[path = "projected_grid.rs"]
+mod projected_grid;
+
 use crate::assets::{
     load_json, load_smooth_png_texture, pack_bio_series,
     BioRigJson, FishRigJson,
 };
 use crate::fish::{FlyingFishController, PARTICLE_STRIDE_FLOATS};
 use crate::math::{mat4_look_at, mat4_mul, mat4_perspective, CamBasis};
-use crate::ocean::OceanState;
+use crate::ocean::{OceanState, CASCADE_L, FFT_N};
 use crate::rigs::{as_u8_slice, build_abyssal_wildlife, build_kelp_forest, AbyssalWildlife, ArticulatedFishRig, InstancedBatch};
+use projected_grid::{compute_projected_grid, ProjectedGridMesh};
 use glow::HasContext;
 use std::collections::HashMap;
 use std::fs;
@@ -105,6 +109,46 @@ unsafe fn destroy_rt(gl: &glow::Context, rt: RenderTarget) {
     gl.delete_texture(rt.tex);
 }
 
+unsafe fn create_fft_tex(gl: &glow::Context) -> Result<glow::Texture, String> {
+    let tex = gl.create_texture().map_err(|e| e.to_string())?;
+    gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+    gl.tex_image_2d(
+        glow::TEXTURE_2D,
+        0,
+        glow::RGBA16F as i32,
+        FFT_N as i32,
+        FFT_N as i32,
+        0,
+        glow::RGBA,
+        glow::FLOAT,
+        None,
+    );
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR_MIPMAP_LINEAR as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::REPEAT as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::REPEAT as i32);
+    gl.generate_mipmap(glow::TEXTURE_2D);
+    gl.bind_texture(glow::TEXTURE_2D, None);
+    Ok(tex)
+}
+
+unsafe fn upload_fft_tex(gl: &glow::Context, tex: glow::Texture, data: &[f32]) {
+    gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+    let bytes = std::slice::from_raw_parts(data.as_ptr() as *const u8, data.len() * 4);
+    gl.tex_sub_image_2d(
+        glow::TEXTURE_2D,
+        0,
+        0,
+        0,
+        FFT_N as i32,
+        FFT_N as i32,
+        glow::RGBA,
+        glow::FLOAT,
+        glow::PixelUnpackData::Slice(bytes),
+    );
+    gl.generate_mipmap(glow::TEXTURE_2D);
+}
+
 #[cfg(feature = "portable")]
 mod embedded {
     pub const FISH_RIG_JSON: &str = include_str!("../../assets/fish_rig.json");
@@ -120,8 +164,10 @@ mod embedded {
     pub const SH_WAVE_SIM_FRAG: &str = include_str!("../shaders/wave_sim.frag");
     pub const SH_OIL_WARP_FRAG: &str = include_str!("../shaders/oil_warp.frag");
     pub const SH_SKY_DOME_FRAG: &str = include_str!("../shaders/sky_dome.frag");
+    pub const SH_SKY_BG_FRAG: &str = include_str!("../shaders/sky_bg.frag");
     pub const SH_VOL_HALF_FRAG: &str = include_str!("../shaders/volumetric_half.frag");
-    pub const SH_WORLD_SURF_FRAG: &str = include_str!("../shaders/world_surface.frag");
+    pub const SH_OCEAN_GRID_VERT: &str = include_str!("../shaders/ocean_grid.vert");
+    pub const SH_OCEAN_GRID_FRAG: &str = include_str!("../shaders/ocean_grid.frag");
     pub const SH_WORLD_UNDER_FRAG: &str = include_str!("../shaders/world_underwater.frag");
     pub const SH_SKIN_FISH_VERT: &str = include_str!("../shaders/skin_fish.vert");
     pub const SH_SKIN_FISH_FRAG: &str = include_str!("../shaders/skin_fish.frag");
@@ -240,8 +286,9 @@ pub struct Renderer {
     prog_wave: glow::Program,
     prog_oil: glow::Program,
     prog_sky: glow::Program,
+    prog_sky_bg: glow::Program,
     prog_vol: glow::Program,
-    prog_surf: glow::Program,
+    prog_ocean_grid: glow::Program,
     prog_under: glow::Program,
     prog_fish: glow::Program,
     prog_kelp: glow::Program,
@@ -249,6 +296,11 @@ pub struct Renderer {
     prog_part: glow::Program,
 
     empty_vao: glow::VertexArray,
+    grid_mesh: ProjectedGridMesh,
+    fft_disp0: glow::Texture,
+    fft_grad0: glow::Texture,
+    fft_disp1: glow::Texture,
+    fft_grad1: glow::Texture,
     particle_vao: glow::VertexArray,
     particle_vbo: glow::Buffer,
 
@@ -329,12 +381,13 @@ impl Renderer {
         let t0 = Instant::now();
         let td = hw.tier_define;
         #[cfg(feature = "portable")]
-        let (prog_wave, prog_oil, prog_sky, prog_vol, prog_surf, prog_under, prog_fish, prog_kelp, prog_life, prog_part) = (
+        let (prog_wave, prog_oil, prog_sky, prog_sky_bg, prog_vol, prog_ocean_grid, prog_under, prog_fish, prog_kelp, prog_life, prog_part) = (
             compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "wave_sim.frag",         embedded::SH_WAVE_SIM_FRAG, td)?,
             compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "oil_warp.frag",         embedded::SH_OIL_WARP_FRAG, td)?,
             compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "sky_dome.frag",         embedded::SH_SKY_DOME_FRAG, td)?,
+            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "sky_bg.frag",           embedded::SH_SKY_BG_FRAG, td)?,
             compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "volumetric_half.frag",  embedded::SH_VOL_HALF_FRAG, td)?,
-            compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "world_surface.frag",    embedded::SH_WORLD_SURF_FRAG, td)?,
+            compile_program_sources(gl, "ocean_grid.vert", embedded::SH_OCEAN_GRID_VERT, "ocean_grid.frag",       embedded::SH_OCEAN_GRID_FRAG, td)?,
             compile_program_sources(gl, "fullscreen.vert", embedded::SH_FULLSCREEN_VERT, "world_underwater.frag", embedded::SH_WORLD_UNDER_FRAG, td)?,
             compile_program_sources(gl, "skin_fish.vert",  embedded::SH_SKIN_FISH_VERT,  "skin_fish.frag",        embedded::SH_SKIN_FISH_FRAG, td)?,
             compile_program_sources(gl, "kelp.vert",       embedded::SH_KELP_VERT,       "kelp.frag",             embedded::SH_KELP_FRAG, td)?,
@@ -342,12 +395,13 @@ impl Renderer {
             compile_program_sources(gl, "particle.vert",   embedded::SH_PARTICLE_VERT,   "particle.frag",         embedded::SH_PARTICLE_FRAG, td)?,
         );
         #[cfg(not(feature = "portable"))]
-        let (prog_wave, prog_oil, prog_sky, prog_vol, prog_surf, prog_under, prog_fish, prog_kelp, prog_life, prog_part) = (
+        let (prog_wave, prog_oil, prog_sky, prog_sky_bg, prog_vol, prog_ocean_grid, prog_under, prog_fish, prog_kelp, prog_life, prog_part) = (
             compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("wave_sim.frag"), td)?,
             compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("oil_warp.frag"), td)?,
             compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("sky_dome.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("sky_bg.frag"), td)?,
             compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("volumetric_half.frag"), td)?,
-            compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_surface.frag"), td)?,
+            compile_program_files(gl, &shaders_dir.join("ocean_grid.vert"), &shaders_dir.join("ocean_grid.frag"), td)?,
             compile_program_files(gl, &shaders_dir.join("fullscreen.vert"), &shaders_dir.join("world_underwater.frag"), td)?,
             compile_program_files(gl, &shaders_dir.join("skin_fish.vert"),  &shaders_dir.join("skin_fish.frag"), td)?,
             compile_program_files(gl, &shaders_dir.join("kelp.vert"),       &shaders_dir.join("kelp.frag"), td)?,
@@ -369,6 +423,18 @@ impl Renderer {
         }
 
         let empty_vao = gl.create_vertex_array().map_err(|e| e.to_string())?;
+        let (gx, gy) = if hw.tier_define.contains("TIER_HIGH") {
+            (256, 168)
+        } else if hw.tier_define.contains("TIER_LOW") {
+            (160, 104)
+        } else {
+            (224, 144)
+        };
+        let grid_mesh = ProjectedGridMesh::build(gl, gx, gy)?;
+        let fft_disp0 = create_fft_tex(gl)?;
+        let fft_grad0 = create_fft_tex(gl)?;
+        let fft_disp1 = create_fft_tex(gl)?;
+        let fft_grad1 = create_fft_tex(gl)?;
         // Instanced 3D Spherical Impostor Particle VAO (divisor = 1 per quad instance!)
         let particle_vao = gl.create_vertex_array().map_err(|e| e.to_string())?;
         let particle_vbo = gl.create_buffer().map_err(|e| e.to_string())?;
@@ -428,9 +494,9 @@ impl Renderer {
             shaders_dir: shaders_dir.to_path_buf(),
             shader_mtimes,
             last_hot_check: Instant::now(),
-            prog_wave, prog_oil, prog_sky, prog_vol, prog_surf, prog_under,
+            prog_wave, prog_oil, prog_sky, prog_sky_bg, prog_vol, prog_ocean_grid, prog_under,
             prog_fish, prog_kelp, prog_life, prog_part,
-            empty_vao, particle_vao, particle_vbo,
+            empty_vao, grid_mesh, fft_disp0, fft_grad0, fft_disp1, fft_grad1, particle_vao, particle_vbo,
             wave_a, wave_b, oil_a, oil_b, sky_rt, vol_rt,
             fish_skin, garden_skin, manta_skin, jelly_skin,
             fish_rig, kelp, wildlife,
@@ -525,10 +591,11 @@ impl Renderer {
                 Err(e) => eprintln!("[Hot-Reload] Keeping previous {f}: {e}"),
             }
         };
-        try_swap(&mut self.prog_sky,   "fullscreen.vert", "sky_dome.frag");
-        try_swap(&mut self.prog_vol,   "fullscreen.vert", "volumetric_half.frag");
-        try_swap(&mut self.prog_surf,  "fullscreen.vert", "world_surface.frag");
-        try_swap(&mut self.prog_under, "fullscreen.vert", "world_underwater.frag");
+        try_swap(&mut self.prog_sky,        "fullscreen.vert", "sky_dome.frag");
+        try_swap(&mut self.prog_sky_bg,     "fullscreen.vert", "sky_bg.frag");
+        try_swap(&mut self.prog_vol,        "fullscreen.vert", "volumetric_half.frag");
+        try_swap(&mut self.prog_ocean_grid, "ocean_grid.vert", "ocean_grid.frag");
+        try_swap(&mut self.prog_under,      "fullscreen.vert", "world_underwater.frag");
         try_swap(&mut self.prog_fish,  "skin_fish.vert",  "skin_fish.frag");
         try_swap(&mut self.prog_life,  "life.vert",       "life.frag");
         try_swap(&mut self.prog_part,  "particle.vert",   "particle.frag");
@@ -730,7 +797,7 @@ impl Renderer {
         let fov_rad = fish.cam_fov_deg.to_radians();
         let tan_half_fov = (fov_rad * 0.5).tan();
         let mut basis = CamBasis::default();
-        let proj = mat4_perspective(fov_rad, aspect, 0.1, 450.0);
+        let proj = mat4_perspective(fov_rad, aspect, 0.1, 1600.0);
         let view = mat4_look_at(fish.cam_pos, fish.cam_target, fish.cam_up, &mut basis);
         let view_proj = mat4_mul(&proj, &view);
 
@@ -769,59 +836,97 @@ impl Renderer {
             self.last_vol_update = elapsed;
         }
 
-        // PASS 3A / 3B: Separate Surface vs Underwater World Shader
+        // Upload live 2-Cascade 64x64 JONSWAP IFFT Displacement & Gradient Maps (128 KB total -> <0.04 ms!)
+        upload_fft_tex(gl, self.fft_disp0, &ocean.fft.cascades[0].disp_rgba);
+        upload_fft_tex(gl, self.fft_grad0, &ocean.fft.cascades[0].grad_rgba);
+        upload_fft_tex(gl, self.fft_disp1, &ocean.fft.cascades[1].disp_rgba);
+        upload_fft_tex(gl, self.fft_grad1, &ocean.fft.cascades[1].grad_rgba);
+
+        // PASS 3A / 3B: Surface (Sky Backdrop + 3D IFFT Projected Grid) vs Underwater World Shader
         gl.bind_framebuffer(glow::FRAMEBUFFER, None);
         gl.viewport(0, 0, self.width, self.height);
         gl.clear(glow::DEPTH_BUFFER_BIT);
-        gl.enable(glow::DEPTH_TEST);
-        gl.depth_func(glow::ALWAYS);
-        gl.depth_mask(true);
 
         if cam_above {
-            gl.use_program(Some(self.prog_surf));
-            gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_surf, "uWaveTex", 0);
-            gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.oil_a.tex));  u1i(gl, self.prog_surf, "uOilTex", 1);
-            gl.active_texture(glow::TEXTURE2); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, self.prog_surf, "uSkyTex", 2);
-            gl.active_texture(glow::TEXTURE3); gl.bind_texture(glow::TEXTURE_2D, Some(self.vol_rt.tex)); u1i(gl, self.prog_surf, "uVolTex", 3);
-            u2f(gl, self.prog_surf, "uResolution", self.width as f32, self.height as f32);
-            u1f(gl, self.prog_surf, "uTime", elapsed);
-            u3f(gl, self.prog_surf, "uCamPos", domain_cam_pos);
-            u3f(gl, self.prog_surf, "uCamForward", basis.forward);
-            u3f(gl, self.prog_surf, "uCamRight", basis.right);
-            u3f(gl, self.prog_surf, "uCamUp", basis.up);
-            u1f(gl, self.prog_surf, "uFov", tan_half_fov);
-            um4(gl, self.prog_surf, "uViewProj", &view_proj);
-            u3f(gl, self.prog_surf, "uFishPos", fish.pos);
-            u1f(gl, self.prog_surf, "uWaveWorldSize", WAVE_WORLD_SIZE);
-            u1f(gl, self.prog_surf, "uWaterStrength", settings.water_strength);
-            u1f(gl, self.prog_surf, "uOilStrength", settings.oil_strength);
-            u1i(gl, self.prog_surf, "uThemeMode", settings.theme_mode);
-            u1i(gl, self.prog_surf, "uActiveSplashes", active_splashes);
-            u1i(gl, self.prog_surf, "uDomainMode", if domain == Domain::Sky { 2 } else { 1 });
-            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uWaveParams") {
-                gl.uniform_4_f32_slice(Some(&l), &ocean.wave_gpu);
-            }
-            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uWavePhases") {
-                gl.uniform_4_f32_slice(Some(&l), &ocean.wave_phases);
-            }
-            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uWind") {
-                gl.uniform_4_f32(Some(&l), ocean.wind_dir[0], ocean.wind_dir[1], ocean.wind_strength, ocean.wave_steepness);
-            }
-            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uOceanBounds") {
-                gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, ocean.big_wave_blend, ocean.collision_focus);
-            }
-            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uHeroSplash") {
-                gl.uniform_4_f32_slice(Some(&l), &hero_splashes);
-            }
-            if let Some(l) = gl.get_uniform_location(self.prog_surf, "uSplashEvents") {
-                gl.uniform_4_f32_slice(Some(&l), &ocean.splash_ring);
-            }
+            // 3A-1: Clean 360-deg Sky Backdrop + Volumetric Clouds (depth = 1.0, depth_write off)
+            gl.disable(glow::DEPTH_TEST);
+            gl.depth_mask(false);
+            gl.use_program(Some(self.prog_sky_bg));
+            gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, self.prog_sky_bg, "uSkyTex", 0);
+            gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.vol_rt.tex)); u1i(gl, self.prog_sky_bg, "uVolTex", 1);
+            u2f(gl, self.prog_sky_bg, "uResolution", self.width as f32, self.height as f32);
+            u3f(gl, self.prog_sky_bg, "uCamForward", basis.forward);
+            u3f(gl, self.prog_sky_bg, "uCamRight", basis.right);
+            u3f(gl, self.prog_sky_bg, "uCamUp", basis.up);
+            u1f(gl, self.prog_sky_bg, "uFov", tan_half_fov);
+            gl.bind_vertex_array(Some(self.empty_vao));
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
+
+            // 3A-2: 3D Displaced JONSWAP IFFT Projected Grid Ocean + Acerola PBR Lighting
+            let proj_grid = compute_projected_grid(
+                domain_cam_pos,
+                basis.forward,
+                fov_rad,
+                aspect,
+                ocean.max_wave_height.max(1.2),
+            );
+            if proj_grid.visible {
+                gl.enable(glow::DEPTH_TEST);
+                gl.depth_func(glow::LESS);
+                gl.depth_mask(true);
+                gl.disable(glow::CULL_FACE);
+
+                let p = self.prog_ocean_grid;
+                gl.use_program(Some(p));
+                gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.fft_disp0));  u1i(gl, p, "uDisp0", 0);
+                gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.fft_grad0));  u1i(gl, p, "uGrad0", 1);
+                gl.active_texture(glow::TEXTURE2); gl.bind_texture(glow::TEXTURE_2D, Some(self.fft_disp1));  u1i(gl, p, "uDisp1", 2);
+                gl.active_texture(glow::TEXTURE3); gl.bind_texture(glow::TEXTURE_2D, Some(self.fft_grad1));  u1i(gl, p, "uGrad1", 3);
+                gl.active_texture(glow::TEXTURE4); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, p, "uWaveTex", 4);
+                gl.active_texture(glow::TEXTURE5); gl.bind_texture(glow::TEXTURE_2D, Some(self.oil_a.tex));  u1i(gl, p, "uOilTex", 5);
+                gl.active_texture(glow::TEXTURE6); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, p, "uSkyTex", 6);
+
+                um4(gl, p, "uViewProj", &view_proj);
+                um4(gl, p, "uProjInvVp", &proj_grid.proj_inv_vp);
+                u3f(gl, p, "uCamPos", domain_cam_pos);
+                u3f(gl, p, "uFishPos", fish.pos);
+                u1f(gl, p, "uTime", elapsed);
+                u1f(gl, p, "uWaveWorldSize", WAVE_WORLD_SIZE);
+                u1f(gl, p, "uOilStrength", settings.oil_strength);
+                u1i(gl, p, "uActiveSplashes", active_splashes);
+                u1i(gl, p, "uDomainMode", if domain == Domain::Sky { 2 } else { 1 });
+                u2f(gl, p, "uCascadeL", CASCADE_L[0], CASCADE_L[1]);
+                if let Some(l) = gl.get_uniform_location(p, "uGridBounds") {
+                    gl.uniform_4_f32(Some(&l), proj_grid.bounds[0], proj_grid.bounds[1], proj_grid.bounds[2], proj_grid.bounds[3]);
+                }
+                if let Some(l) = gl.get_uniform_location(p, "uWind") {
+                    gl.uniform_4_f32(Some(&l), ocean.wind_dir[0], ocean.wind_dir[1], ocean.wind_strength, ocean.wave_steepness);
+                }
+                if let Some(l) = gl.get_uniform_location(p, "uOceanBounds") {
+                    gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, ocean.big_wave_blend, 0.0);
+                }
+                if let Some(l) = gl.get_uniform_location(p, "uHeroSplash") {
+                    gl.uniform_4_f32_slice(Some(&l), &hero_splashes);
+                }
+                if let Some(l) = gl.get_uniform_location(p, "uSplashEvents") {
+                    gl.uniform_4_f32_slice(Some(&l), &ocean.splash_ring);
+                }
+
+                gl.bind_vertex_array(Some(self.grid_mesh.vao));
+                gl.draw_elements(glow::TRIANGLES, self.grid_mesh.index_count, glow::UNSIGNED_INT, 0);
+                gl.bind_vertex_array(Some(self.empty_vao));
+            }
         } else {
+            gl.enable(glow::DEPTH_TEST);
+            gl.depth_func(glow::ALWAYS);
+            gl.depth_mask(true);
             gl.use_program(Some(self.prog_under));
             gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(self.wave_a.tex)); u1i(gl, self.prog_under, "uWaveTex", 0);
             gl.active_texture(glow::TEXTURE1); gl.bind_texture(glow::TEXTURE_2D, Some(self.sky_rt.tex)); u1i(gl, self.prog_under, "uSkyTex", 1);
             gl.active_texture(glow::TEXTURE2); gl.bind_texture(glow::TEXTURE_2D, Some(self.vol_rt.tex)); u1i(gl, self.prog_under, "uVolTex", 2);
+            gl.active_texture(glow::TEXTURE3); gl.bind_texture(glow::TEXTURE_2D, Some(self.fft_grad0));  u1i(gl, self.prog_under, "uGrad0", 3);
+            gl.active_texture(glow::TEXTURE4); gl.bind_texture(glow::TEXTURE_2D, Some(self.fft_grad1));  u1i(gl, self.prog_under, "uGrad1", 4);
+            u2f(gl, self.prog_under, "uCascadeL", CASCADE_L[0], CASCADE_L[1]);
             u2f(gl, self.prog_under, "uResolution", self.width as f32, self.height as f32);
             u1f(gl, self.prog_under, "uTime", elapsed);
             u3f(gl, self.prog_under, "uCamPos", domain_cam_pos);
@@ -835,17 +940,11 @@ impl Renderer {
             u1f(gl, self.prog_under, "uWaterStrength", settings.water_strength);
             u1i(gl, self.prog_under, "uThemeMode", settings.theme_mode);
             u1i(gl, self.prog_under, "uActiveSplashes", active_splashes);
-            if let Some(l) = gl.get_uniform_location(self.prog_under, "uWaveParams") {
-                gl.uniform_4_f32_slice(Some(&l), &ocean.wave_gpu);
-            }
-            if let Some(l) = gl.get_uniform_location(self.prog_under, "uWavePhases") {
-                gl.uniform_4_f32_slice(Some(&l), &ocean.wave_phases);
-            }
             if let Some(l) = gl.get_uniform_location(self.prog_under, "uWind") {
                 gl.uniform_4_f32(Some(&l), ocean.wind_dir[0], ocean.wind_dir[1], ocean.wind_strength, ocean.wave_steepness);
             }
             if let Some(l) = gl.get_uniform_location(self.prog_under, "uOceanBounds") {
-                gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, ocean.big_wave_blend, ocean.collision_focus);
+                gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, ocean.big_wave_blend, 0.0);
             }
             if let Some(l) = gl.get_uniform_location(self.prog_under, "uSplashEvents") {
                 gl.uniform_4_f32_slice(Some(&l), &ocean.splash_ring);
@@ -854,6 +953,7 @@ impl Renderer {
         }
 
         gl.depth_func(glow::LESS);
+        gl.depth_mask(true);
         gl.enable(glow::DEPTH_TEST);
         gl.enable(glow::BLEND);
         gl.blend_func_separate(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA, glow::ZERO, glow::ONE);

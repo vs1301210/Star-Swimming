@@ -95,8 +95,10 @@
 ---
 
 ## 9. Oceano & Clima (Etapas Futuras)
-- [x] Expandir os estados de mar em `ocean.rs` e `world_surface.frag` (v8.3):
-  - Mantidos os mares calmos originais (`Sem Vento 0 m`, `Brisa 15 cm`, `Moderado 45 cm`) aprimorados com micro-ondulações quínticas $C^2$ orgânicas (zero grade/triângulos) e nova iluminação Beer-Lambert.
-  - Substituídas as ondas maiores (`Ondas 1,5 m`, `Forte 2,8 m`, `Pesado 4,8 m`) pela física da bancada (colisão não-linear ponderada de 2 sistemas de Fourier + Acerola Exponential Shaping + Domain Warping + espuma rendada 3D e SSS turquesa).
+- [x] **v8.4 — Motor Oceânico IFFT JONSWAP 2-Cascadas + Projected Grid 3D + PBR Acerola (`fft_ocean.rs`, `projected_grid.rs`, `ocean_grid.vert/.frag`, `sky_bg.frag`):**
+  - Substituído o raymarcher de altura por simulação espectral real **IFFT 2-Cascadas `64×64` em Rust puro** (`L = [76m, 15.7m]`, 8.192 frequências JONSWAP, deslocamento 3D horizontal *Tessendorf chop*, normais analíticas com mipmap por hardware e espuma persistente via Jacobiano — compatível com OpenGL 3.3 Core / Celeron sem Compute Shaders!).
+  - Regras de luz/reflexão reescritas em PBR real (Fresnel Schlick `F0 = 0.02` em ondas preservando espelho contemplativo só em `Sem Vento 0 m`, reflexo pré-filtrado GGX limpo de `uSkyTex` sem vazamento de `volCloud`, *oil* estritamente localizado na esteira do peixe e *subsurface scattering* esmeralda calibrado).
+  - Mantidos 100% dos estados de mar (`Auto`, `Sem Vento 0 m`, `Brisa 15 cm`, `Moderado 45 cm`, `Ondas 1,5 m`, `Forte 2,8 m`, `Pesado 4,8 m`), Hop-Hop (6 quiques), crateras 3D Ricker, PDE local e teto submerso sincronizado 1:1 (`world_underwater.frag`).
+- [ ] **Atualizar Bancada de Testes (`experiments/ocean_bench/`)** com este novo motor IFFT JONSWAP + PBR após validação final no jogo.
 - [ ] **Adiado por ora — Superondas `+15 m` & Tubos Quebrando:** adiado até descobrirmos técnica procedural leve fora de Fourier puro / 3D pesado que rode liso em hardware Celeron.
 - [ ] **Futuro Porte Mobile Nativo (pós-marcos no PC):** migrar o experimento Android WebView (`mobile/`) para Rust nativo (OpenGL ES 3.0 / Vulkan) com teto configurável de até `120 FPS`.

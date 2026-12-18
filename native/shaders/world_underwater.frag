@@ -27,6 +27,9 @@ uniform mat4 uViewProj;
 uniform sampler2D uWaveTex;
 uniform sampler2D uSkyTex;
 uniform sampler2D uVolTex;
+uniform sampler2D uGrad0;
+uniform sampler2D uGrad1;
+uniform vec2 uCascadeL;
 
 uniform vec3 uFishPos;
 uniform float uWaveWorldSize;
@@ -112,34 +115,18 @@ float getWavePhase(int idx) {
   return p.w;
 }
 
-// Analytical directional ocean ceiling normal (100% synced with v8.3 3D surface!)
+// 2-Cascade JONSWAP IFFT ocean ceiling normal (O(1) texture lookup, 100% synced with 3D surface!)
 vec3 evalCeilingWaterNormal(vec2 xz, float dist, out float pdeEnergy) {
   float t = uTime;
-  float atten = 1.0 / (1.0 + dist * 0.004 + dist * dist * 0.000012);
   vec2 slope = vec2(0.0);
   pdeEnergy = 0.0;
-  float steep = uWind.w;
-  float big = uOceanBounds.z;
-  float skew = 0.32 * steep;
-  float sharpW = 0.82 * steep;
 
   if (uWind.z > 0.001) {
-    for (int i = 0; i < MAX_WAVES; i++) {
-      vec4 wp = uWaveParams[i];
-      float amp = wp.w;
-      if (amp < 1e-4) continue;
-      float lod = (i >= 4) ? (1.0 - smoothstep(18.0, 65.0, dist)) : 1.0;
-      if (lod <= 0.005) continue;
-      float th0 = dot(wp.xy, xz) - wp.z * t + getWavePhase(i);
-      float th = th0 + skew * sin(th0);
-      float dth_dth0 = 1.0 + skew * cos(th0);
-      float st = sin(th);
-      float ct = cos(th);
-      float peak = st * 0.5 + 0.5;
-      float dCalm = 1.0 + sharpW * (2.0 * peak - 1.0);
-      float dWave = mix(dCalm, 3.03 * peak * peak, big);
-      slope += wp.xy * (amp * lod * atten * dWave * ct * dth_dth0);
-    }
+    float atten0 = exp(-dist * 0.0045);
+    float atten1 = exp(-dist * 0.016);
+    vec2 g0 = texture(uGrad0, xz / uCascadeL.x).xy * atten0;
+    vec2 g1 = texture(uGrad1, xz / uCascadeL.y).xy * atten1;
+    slope = g0 + g1;
   }
 
   vec2 wUv = (xz - uFishPos.xz) / uWaveWorldSize + 0.5;

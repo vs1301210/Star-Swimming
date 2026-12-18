@@ -1,6 +1,6 @@
 [package]
 name = "star_swimming"
-version = "8.3.0"
+version = "8.4.0"
 edition = "2021"
 description = "Star Swimming — Mar de Estrelas (Porte Nativo Rust + OpenGL 3.3 Core para 60 FPS em hardware integrado / Celeron 4 GB)"
 
