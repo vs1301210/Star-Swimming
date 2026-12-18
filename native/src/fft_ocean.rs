@@ -363,8 +363,11 @@ impl FftCascade {
         plan.ifft_2d(&mut self.buf_sz_div);
 
         // 3. Unpack spatial fields + update persistent temporal Jacobian foam!
-        let decay = (-0.52 * dt.clamp(0.0, 0.05)).exp();
+        // Faster decay (half-life ~0.45s) + strict upper-crest gate prevents foam from blanketing
+        // the entire ocean tile like snow on Forte/Pesado (4.8m)!
+        let decay = (-1.65 * dt.clamp(0.0, 0.05)).exp();
         let inv_h_ref = 1.0 / (amp_scale * 1.15).max(0.20);
+        let crest_thresh = amp_scale * 0.28;
 
         for i in 0..FFT_SIZE {
             let dy = self.buf_y_dx[i].re;
@@ -377,15 +380,16 @@ impl FftCascade {
 
             // Tessendorf Jacobian J = 1 - chop * div: < 1 (pinching/breaking) at sharp crests, > 1 in troughs!
             let jac = 1.0 - chop * div;
-            let fold = (foam_bias - jac).max(0.0) * foam_rate;
-            let next_foam = (self.foam_persist[i] * decay + fold * dt * 2.8).clamp(0.0, 1.5);
+            let crest_gate = ((dy - crest_thresh) * inv_h_ref).clamp(0.0, 1.0);
+            let fold = (foam_bias - jac).clamp(0.0, 0.90) * crest_gate * foam_rate;
+            let next_foam = (self.foam_persist[i] * decay + fold * dt * 2.1).clamp(0.0, 1.0);
             self.foam_persist[i] = next_foam;
 
             let off = i * 4;
             self.disp_rgba[off]     = dx;
             self.disp_rgba[off + 1] = dy;
             self.disp_rgba[off + 2] = dz;
-            self.disp_rgba[off + 3] = next_foam.min(1.0);
+            self.disp_rgba[off + 3] = next_foam;
 
             self.grad_rgba[off]     = sx;
             self.grad_rgba[off + 1] = sz;
@@ -481,10 +485,14 @@ impl FftOceanSim {
         let chop0 = (0.45 + 0.57 * (wind_strength / 1.8).clamp(0.0, 1.0)).min(1.02);
         let chop1 = (0.32 + 0.42 * (wind_strength / 1.8).clamp(0.0, 1.0)).min(0.74);
 
-        // Persistent Jacobian foam activates organically from Ondas (1.5m) upward (zero foam on Brisa/Moderado!)
-        let foam_gate = ((wind_strength - 0.48) / 0.78).clamp(0.0, 1.5);
-        self.cascades[0].update(&self.plan, time, dt, amp0, chop0, 0.66, foam_gate * 1.65);
-        self.cascades[1].update(&self.plan, time, dt, amp1, chop1, 0.72, foam_gate * 1.15);
+        // Persistent Jacobian foam activates ONLY on sharp breaking upper crests (Ondas -> Pesado),
+        // keeping 80%+ dark translucent ocean visible even in Pesado (4.8m)!
+        let foam_gate = ((wind_strength - 0.55) / 1.45).clamp(0.0, 1.0);
+        // Tighter bias as waves get huge so Pesado (4.8m) foams strictly at breaking peaks, never valleys
+        let bias0 = 0.24 - 0.14 * ((wind_strength - 1.0).max(0.0) / 1.35).clamp(0.0, 1.0);
+        let bias1 = 0.28 - 0.14 * ((wind_strength - 1.0).max(0.0) / 1.35).clamp(0.0, 1.0);
+        self.cascades[0].update(&self.plan, time, dt, amp0, chop0, bias0, foam_gate * 0.85);
+        self.cascades[1].update(&self.plan, time, dt, amp1, chop1, bias1, foam_gate * 0.55);
     }
 
     /// Instant O(1) CPU surface evaluation (1-step inverse horizontal chop correction!)

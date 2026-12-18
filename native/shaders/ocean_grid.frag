@@ -148,8 +148,10 @@ void main() {
     vec4 g1 = texture(uGrad1, uv1);
 
     slope = g0.xy * atten0 + g1.xy * atten1;
-    fftFoam = clamp(d0.a * 0.92 + d1.a * 0.52, 0.0, 1.3) * atten0;
     crestNorm = clamp(g0.a * 0.82 + g1.a * 0.22, -1.2, 2.0);
+    // Strict upper-crest mask ensures breaking foam sits delicately on wave peaks, never blanketing troughs!
+    float crestFoamMask = smoothstep(0.18, 0.88, crestNorm);
+    fftFoam = clamp(d0.a * 0.72 + d1.a * 0.36, 0.0, 1.0) * crestFoamMask * atten0;
 
     // 2-octave organic C2-quintic capillary detail (breaks up waxy smoothness with ZERO triangles!)
     #if ENABLE_MICRO_NOISE
@@ -322,25 +324,26 @@ void main() {
   }
 
   // =========================================================================
-  // 5. PERSISTENT JACOBIAN FOAM + SPLASH WHITEWATER (ZERO grate bars, natural dissolution!)
+  // 5. PERSISTENT JACOBIAN FOAM + SPLASH WHITEWATER (Delicate lacy whitecaps, NEVER snow!)
   // =========================================================================
-  float totalFoamSignal = fftFoam * 0.92 + splashFoam * 0.85;
-  if (totalFoamSignal > 0.06) {
+  float totalFoamSignal = fftFoam * 0.85 + splashFoam * 0.85;
+  if (totalFoamSignal > 0.08) {
     vec2 drift = uWind.xy * (uTime * 0.25);
-    float n1 = vnoise(xz * 1.15 - drift);
-    float n2 = vnoise(xz * 3.10 + vec2(n1 * 1.8, -n1 * 1.4) - drift * 1.4);
-    float lace = pow(clamp(1.0 - abs(n2 * 2.0 - 1.0), 0.0, 1.0), 1.45);
-    float tex = mix(n1, n1 * 0.48 + lace * 0.52, exp(-dist * 0.010));
+    float n1 = vnoise(xz * 1.35 - drift);
+    float n2 = vnoise(xz * 3.80 + vec2(n1 * 2.1, -n1 * 1.6) - drift * 1.5);
+    float lace = pow(clamp(1.0 - abs(n2 * 2.0 - 1.0), 0.0, 1.0), 1.75);
+    float tex = mix(n1 * n1, n1 * 0.35 + lace * 0.65, exp(-dist * 0.012));
 
-    float fWave = smoothstep(0.20, 0.70, fftFoam * (0.45 + 0.95 * tex));
-    float fImp  = smoothstep(0.14, 0.66, splashFoam * (0.38 + 0.95 * tex));
-    float foamAmt = clamp(max(fWave * 0.86, fImp * 0.82), 0.0, 0.90) * exp(-dist * 0.0055);
+    float fWave = smoothstep(0.28, 0.84, fftFoam * (0.28 + 1.02 * tex));
+    float fImp  = smoothstep(0.15, 0.68, splashFoam * (0.38 + 0.95 * tex));
+    float waveDistFade = exp(-dist * 0.0085);
+    float foamAmt = clamp(max(fWave * 0.76 * waveDistFade, fImp * 0.80 * exp(-dist * 0.0055)), 0.0, 0.82);
 
     if (foamAmt > 0.01) {
-      float fShade = clamp(0.36 + 0.55 * NoL + (lace - 0.42) * 0.65, 0.20, 1.12);
-      vec3 fDark = mix(vec3(0.06, 0.14, 0.22), vec3(0.20, 0.33, 0.44), skyLuma);
-      vec3 fLit  = mix(vec3(0.52, 0.66, 0.78), vec3(0.90, 0.95, 0.98), skyLuma);
-      vec3 foamCol = mix(fDark, fLit, smoothstep(0.18, 0.86, fShade));
+      float fShade = clamp(0.34 + 0.52 * NoL + (lace - 0.45) * 0.62, 0.20, 1.08);
+      vec3 fDark = mix(vec3(0.05, 0.12, 0.20), vec3(0.18, 0.30, 0.40), skyLuma);
+      vec3 fLit  = mix(vec3(0.46, 0.60, 0.72), vec3(0.84, 0.90, 0.94), skyLuma);
+      vec3 foamCol = mix(fDark, fLit, smoothstep(0.20, 0.88, fShade));
       col = mix(col, foamCol, foamAmt);
     }
   }
