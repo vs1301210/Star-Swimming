@@ -808,7 +808,7 @@ impl Renderer {
                 gl.uniform_4_f32(Some(&l), ocean.wind_dir[0], ocean.wind_dir[1], ocean.wind_strength, ocean.wave_steepness);
             }
             if let Some(l) = gl.get_uniform_location(self.prog_surf, "uOceanBounds") {
-                gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, 0.0, 0.0);
+                gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, ocean.big_wave_blend, ocean.collision_focus);
             }
             if let Some(l) = gl.get_uniform_location(self.prog_surf, "uHeroSplash") {
                 gl.uniform_4_f32_slice(Some(&l), &hero_splashes);
@@ -843,6 +843,9 @@ impl Renderer {
             }
             if let Some(l) = gl.get_uniform_location(self.prog_under, "uWind") {
                 gl.uniform_4_f32(Some(&l), ocean.wind_dir[0], ocean.wind_dir[1], ocean.wind_strength, ocean.wave_steepness);
+            }
+            if let Some(l) = gl.get_uniform_location(self.prog_under, "uOceanBounds") {
+                gl.uniform_4_f32(Some(&l), ocean.max_wave_height, max_splash_h, ocean.big_wave_blend, ocean.collision_focus);
             }
             if let Some(l) = gl.get_uniform_location(self.prog_under, "uSplashEvents") {
                 gl.uniform_4_f32_slice(Some(&l), &ocean.splash_ring);

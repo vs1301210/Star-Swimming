@@ -95,9 +95,8 @@
 ---
 
 ## 9. Oceano & Clima (Etapas Futuras)
-- [ ] Expandir os estados de mar já estruturados em `ocean.rs` além de `Ondas (1,5 m)`:
-  - `Forte` (ondas de surf até `2,5 m`)
-  - `Extremo` (`+3 m`)
-  - `Tempestade` (grandes vagas até `15 m`, junto de chuva/relâmpagos quando decidido)
-- [ ] **LOD de Física & Ondas Distantes:** simplificar cálculos de onda e simulação de superfície longe da câmera durante tempestades (`15 m`) para manter estabilidade em iGPUs sem reduzir a qualidade visual de perto.
+- [x] Expandir os estados de mar em `ocean.rs` e `world_surface.frag` (v8.3):
+  - Mantidos os mares calmos originais (`Sem Vento 0 m`, `Brisa 15 cm`, `Moderado 45 cm`) aprimorados com micro-ondulações quínticas $C^2$ orgânicas (zero grade/triângulos) e nova iluminação Beer-Lambert.
+  - Substituídas as ondas maiores (`Ondas 1,5 m`, `Forte 2,8 m`, `Pesado 4,8 m`) pela física da bancada (colisão não-linear ponderada de 2 sistemas de Fourier + Acerola Exponential Shaping + Domain Warping + espuma rendada 3D e SSS turquesa).
+- [ ] **Adiado por ora — Superondas `+15 m` & Tubos Quebrando:** adiado até descobrirmos técnica procedural leve fora de Fourier puro / 3D pesado que rode liso em hardware Celeron.
 - [ ] **Futuro Porte Mobile Nativo (pós-marcos no PC):** migrar o experimento Android WebView (`mobile/`) para Rust nativo (OpenGL ES 3.0 / Vulkan) com teto configurável de até `120 FPS`.

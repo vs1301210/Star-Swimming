@@ -1791,7 +1791,7 @@ dependencies = [
 
 [[package]]
 name = "star_swimming"
-version = "8.2.0"
+version = "8.3.0"
 dependencies = [
  "cpal",
  "gilrs",

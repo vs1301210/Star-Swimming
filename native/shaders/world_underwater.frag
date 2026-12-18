@@ -37,6 +37,7 @@ uniform int uActiveSplashes;
 uniform vec4 uWaveParams[8];
 uniform vec4 uWavePhases[2];
 uniform vec4 uWind;
+uniform vec4 uOceanBounds;
 uniform vec4 uSplashEvents[16];
 
 float seabedHeight(vec2 xz, out float oasis) {
@@ -111,29 +112,38 @@ float getWavePhase(int idx) {
   return p.w;
 }
 
-// Analytical directional asymmetric trochoidal ocean ceiling normal (ZERO pow(), 100% synced with 3D surface!)
+// Analytical directional ocean ceiling normal (100% synced with v8.3 3D surface!)
 vec3 evalCeilingWaterNormal(vec2 xz, float dist, out float pdeEnergy) {
   float t = uTime;
   float atten = 1.0 / (1.0 + dist * 0.004 + dist * dist * 0.000012);
   vec2 slope = vec2(0.0);
   pdeEnergy = 0.0;
   float steep = uWind.w;
+  float big = uOceanBounds.z;
   float skew = 0.34 * steep;
   float sharpW = 0.85 * steep;
 
   if (uWind.z > 0.001) {
+    vec2 warp = vec2(0.0);
     for (int i = 0; i < MAX_WAVES; i++) {
       vec4 wp = uWaveParams[i];
       float amp = wp.w;
       if (amp < 1e-4) continue;
       float lod = (i >= 4) ? (1.0 - smoothstep(18.0, 65.0, dist)) : 1.0;
       if (lod <= 0.005) continue;
-      float th0 = dot(wp.xy, xz) - wp.z * t + getWavePhase(i);
+      vec2 p = xz + warp * (0.58 * big);
+      float th0 = dot(wp.xy, p) - wp.z * t + getWavePhase(i);
       float th = th0 + skew * sin(th0);
       float dth_dth0 = 1.0 + skew * cos(th0);
-      float peak = sin(th) * 0.5 + 0.5;
-      float dSharp_dSt = 1.0 + sharpW * (2.0 * peak - 1.0);
-      slope += wp.xy * (amp * lod * atten * dSharp_dSt * cos(th) * dth_dth0);
+      float st = sin(th);
+      float ct = cos(th);
+      float peak = st * 0.5 + 0.5;
+      float dCalm = 1.0 + sharpW * (2.0 * peak - 1.0);
+      float dWave = mix(dCalm, 3.075 * peak * peak, big);
+      slope += wp.xy * (amp * lod * atten * dWave * ct * dth_dth0);
+      if (i < 2 && big > 0.005) {
+        warp += wp.xy * (amp * dWave * ct * dth_dth0 * 1.45);
+      }
     }
   }
 
